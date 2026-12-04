@@ -9,9 +9,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
-  /* Layout: one-screen bar bench. Side-on view on top shows the jug in space (height, tilt, stream, plunge),
-     the cup from above sits below it, and the judge's score sheet slides over the bench when the pour ends.
-     Single theme by choice: a dark petrol bench so crema and milk carry the colour. */
+  /* Layout: one-screen bar bench. A single view fills the stage: the cup seen from across the bench, the jug coming in from
+     the top with its spout as the one aiming point. Readouts sit in the corners; the judge's score sheet slides over at the end.
+     Single theme by choice: a dark petrol bench so crema, milk and steel carry the colour. */
   --bench:#0d2a30;
   --bench-hi:#16424a;
   --steel:#c6d1d4;
@@ -45,34 +45,29 @@ h1 small{display:block;margin-top:5px;font:400 10px/1 var(--mono);letter-spacing
 .seg button[aria-pressed="true"]{background:var(--milk);color:var(--ink)}
 .seg button:focus-visible,.btn:focus-visible,.gauge:focus-visible{outline:2px solid var(--milk);outline-offset:2px}
 
-#stage{display:grid;grid-template-rows:minmax(112px,33%) minmax(0,1fr);gap:8px;min-height:0;touch-action:none}
-#sidewrap{position:relative;min-height:0;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.2);overflow:hidden}
-#side{display:block;width:100%;height:100%}
-#stats{position:absolute;right:8px;top:7px;margin:0;display:grid;grid-template-columns:auto auto;gap:3px 8px;
+#stage{position:relative;min-height:0;touch-action:none;border-radius:12px;overflow:hidden}
+#scene{display:block;position:absolute;inset:0;touch-action:none;cursor:crosshair}
+body.phone #scene{cursor:default}
+#stats{position:absolute;right:8px;top:8px;margin:0;display:grid;grid-template-columns:auto auto;gap:3px 8px;
   font:500 11px/1.1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--steel-dim);
-  font-variant-numeric:tabular-nums;pointer-events:none;text-align:right}
-#stats dt{margin:0}#stats dd{margin:0;color:var(--milk);min-width:5.2em}
-#foam{position:absolute;right:8px;bottom:7px;font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
-  padding:5px 7px;border-radius:3px;background:rgba(0,0,0,.35);color:var(--steel-dim);pointer-events:none}
+  font-variant-numeric:tabular-nums;pointer-events:none;text-align:right;background:rgba(6,22,26,.55);padding:7px 8px;border-radius:6px}
+#stats dt{margin:0}#stats dd{margin:0;color:var(--milk);min-width:4.6em}
+.chips{position:absolute;left:8px;top:8px;display:grid;gap:5px;justify-items:start;pointer-events:none}
+.chip{font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:5px 7px;border-radius:3px;background:rgba(6,22,26,.6);color:var(--steel-dim)}
 #foam.floats{background:var(--milk);color:var(--ink)}
 #foam.sinks{background:var(--crema);color:#fff}
-
-#topview{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:8px;min-height:0}
-#topview.tilt{grid-template-columns:minmax(0,1fr)}
-#topview.tilt .gauge{display:none}
-#cupwrap{position:relative;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
-#cup{display:block;touch-action:none;cursor:crosshair}
-#readout{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;
+#tag{color:var(--ink);background:var(--signal)}
+#tag[hidden]{display:none}
+#readout{position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:space-between;
   font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--steel-dim);
   font-variant-numeric:tabular-nums;pointer-events:none}
 #readout b{color:var(--milk);font-weight:500}
-#tag{position:absolute;left:0;top:0;font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;
-  color:var(--ink);background:var(--milk);padding:5px 7px;border-radius:3px;pointer-events:none}
-#tag[hidden]{display:none}
 
 /* touch-mode sliders: jug tilt on the left, spout height on the right */
-.gauge{position:relative;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.25);
-  touch-action:none;overflow:hidden;min-height:0}
+.gauge{position:absolute;top:92px;bottom:34px;width:38px;border:1px solid var(--line);border-radius:8px;background:rgba(6,22,26,.3);
+  touch-action:none;overflow:hidden}
+#gTilt{left:6px}#gZ{right:6px}
+body.phone .gauge,body.view .gauge{display:none}
 .gauge.live{cursor:ns-resize;border-color:var(--steel-dim)}
 .gauge .ticks{position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 calc(10% - 1px),var(--line) calc(10% - 1px) 10%)}
 .gauge .needle{position:absolute;left:-1px;right:-1px;height:3px;margin-bottom:-1.5px;background:var(--signal);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
@@ -90,6 +85,7 @@ footer{display:grid;gap:8px}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.quiet{background:none;color:var(--ink);border:1.5px solid var(--ink);flex:0 1 auto;min-width:0}
 .btn.ghost{background:none;color:var(--steel);border:1px solid var(--line);flex:0 0 auto;min-width:0;font-weight:600;font-size:14px;padding:11px 14px}
+.btn[hidden]{display:none}
 
 /* judge's score sheet and the sensor panel share the one loud surface */
 .sheet{position:absolute;left:8px;right:8px;bottom:8px;max-height:calc(100% - 16px);overflow:auto;
@@ -98,7 +94,7 @@ footer{display:grid;gap:8px}
   transform:translateY(0);transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s;-webkit-user-select:text;user-select:text}
 .sheet[hidden]{display:grid;visibility:hidden;transform:translateY(24px);opacity:0;pointer-events:none}
 .sheet .top{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
-#served{width:104px;height:104px;border-radius:50%;background:#0d2a30}
+#served{width:130px;height:104px;border-radius:10px;background:#0d2a30}
 .sheet h2{margin:0;font:500 11px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.65}
 #total{font-weight:800;font-size:76px;line-height:.82;letter-spacing:-.05em;font-variation-settings:'opsz' 96;font-variant-numeric:tabular-nums}
 #total sub{font:500 14px/1 var(--mono);letter-spacing:0;vertical-align:baseline;opacity:.6;margin-left:4px}
@@ -127,24 +123,16 @@ footer{display:grid;gap:8px}
   </header>
 
   <main id="stage">
-    <div id="sidewrap">
-      <canvas id="side" aria-label="Side view: jug height, tilt and stream over the cup"></canvas>
-      <dl id="stats"><dt>Tilt</dt><dd id="sTilt">0°</dd><dt>Height</dt><dd id="sZ">8.0 cm</dd><dt>Flow</dt><dd id="sQ">0 ml/s</dd></dl>
-      <div id="foam">No flow</div>
+    <canvas id="scene" aria-label="The cup and the jug. The spout tip is where you aim; the number beside the stream is its height above the milk."></canvas>
+    <div class="chips"><div class="chip" id="tag" hidden></div><div class="chip" id="foam">No flow</div><div class="chip" id="track">Touch</div></div>
+    <dl id="stats"><dt>Tilt</dt><dd id="sTilt">0°</dd><dt>Above milk</dt><dd id="sZ">8.0 cm</dd><dt>Flow</dt><dd id="sQ">0 ml/s</dd></dl>
+    <div class="gauge live" id="gTilt" tabindex="0" role="slider" aria-label="Jug tilt in degrees" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
+      <div class="ticks"></div><div class="name">Tilt</div><div class="needle"></div><div class="val">0°</div>
     </div>
-    <div id="topview">
-      <div class="gauge" id="gTilt" tabindex="0" role="slider" aria-label="Jug tilt in degrees" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
-        <div class="ticks"></div><div class="name">Tilt</div><div class="needle"></div><div class="val">0°</div>
-      </div>
-      <div id="cupwrap">
-        <canvas id="cup"></canvas>
-        <div id="tag" hidden>Demo pour</div>
-        <div id="readout"><span>Cup <b id="rCup">25%</b></span><span>Jug <b id="rJug">230 ml</b></span></div>
-      </div>
-      <div class="gauge" id="gZ" tabindex="0" role="slider" aria-label="Spout height above the cup in centimetres" aria-valuemin="0" aria-valuemax="14" aria-valuenow="8">
-        <div class="ticks"></div><div class="name">Height</div><div class="needle"></div><div class="val">8</div>
-      </div>
+    <div class="gauge live" id="gZ" tabindex="0" role="slider" aria-label="Spout height in centimetres" aria-valuemin="-1.5" aria-valuemax="12" aria-valuenow="8">
+      <div class="ticks"></div><div class="name">Height</div><div class="needle"></div><div class="val">8</div>
     </div>
+    <div id="readout"><span>Cup <b id="rCup">25%</b></span><span>Jug <b id="rJug">230 ml</b></span></div>
   </main>
 
   <footer>
@@ -154,6 +142,7 @@ footer{display:grid;gap:8px}
         <button type="button" data-m="touch" aria-pressed="true">Touch</button>
         <button type="button" data-m="tilt" aria-pressed="false">Phone</button>
       </div>
+      <button type="button" class="btn ghost" id="watch">Watch Claude pour</button>
       <button type="button" class="btn ghost" id="sensBtn">Sensors</button>
       <button type="button" class="btn" id="go">Start pour</button>
     </div>
@@ -161,7 +150,7 @@ footer{display:grid;gap:8px}
 
   <section class="sheet" id="sheet" hidden aria-live="polite">
     <div class="top">
-      <canvas id="served" width="208" height="208" aria-label="Your cup as served"></canvas>
+      <canvas id="served" width="260" height="208" aria-label="Your cup as served"></canvas>
       <div>
         <h2 id="sheetTitle">Score sheet</h2>
         <div id="total">0<sub>/100</sub></div>
@@ -182,6 +171,7 @@ footer{display:grid;gap:8px}
     <div class="opts">
       <label><span style="flex:none">Movement scale <b id="scaleVal">100%</b></span><input type="range" id="cfgScale" min="50" max="250" step="10" value="100"></label>
       <label><input type="checkbox" id="cfgAuto"> Set height for me (tilt and wiggle only)</label>
+      <label><input type="checkbox" id="cfgEase"> Move the jug forward and back for me (motion sensors cannot measure that)</label>
       <label><input type="checkbox" id="cfgInvZ"> Flip up and down</label>
       <label><input type="checkbox" id="cfgInvX"> Flip left and right</label>
       <label><input type="checkbox" id="cfgInvY"> Flip forward and back</label>
@@ -202,10 +192,11 @@ const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * clamp(t, 0, 1);
+const gTilt = $('#gTilt'), gZ = $('#gZ');
 
 /* ───────────── fluid: MAC-grid stable fluids, top-down view of the cup surface ───────────── */
 const NV = 96, ND = 288, H = 1 / NV, H2 = H * H, CX = .5, CY = .5, CR = .48, RIN = CR - .6 / ND;
-const PRM = { S: .12, fwd: 4, dragSink: .7, dragFloat: .3, dragRate: 28, damp: 2, iters: 24, ks: .2, sref: .0015, rw0: .012, rw1: .02, dsig: .05, foldAmp: .016, foldBand: .7, pivot: .5 };
+const PRM = { S: .12, fwd: 6, dragSink: .7, dragFloat: .3, dragRate: 28, damp: 2, iters: 24, ks: .2, sref: .0015, rw0: .012, rw1: .02, dsig: .05, foldAmp: .016, foldBand: .7, pivot: .5, sinkPush: .25 };
 
 const fluid = new Uint8Array(NV * NV);
 let U = new Float32Array((NV + 1) * NV), U2 = new Float32Array((NV + 1) * NV);
@@ -250,8 +241,8 @@ function sV(x, y) {
   return (V[k] * (1 - fx) + V[k + 1] * fx) * (1 - fy) + (V[k + NV] * (1 - fx) + V[k + NV + 1] * fx) * fy;
 }
 
-let simEnergy = 0, fcx = .5, fcy = .5, wamp = 0;
-function simStep(dt, x, y, vx, vy, flow, fa) {
+let simEnergy = 0, fcx = .5, fcy = .5, wamp = 0, surfK = 1;      // surfK: the same millilitres cover more of a small surface than a large one
+function simStep(dt, x, y, vx, vy, flow, fa, wf) {
   // the foam lands at the centre of the wiggle; each sideways sweep through that centre folds a line of crema in
   const kcen = 1 - Math.exp(-dt / .2); fcx += (x - fcx) * kcen; fcy += (y - fcy) * kcen;
   const dev = Math.abs(x - fcx); wamp = Math.max(wamp * Math.exp(-dt / .5), dev);
@@ -261,7 +252,10 @@ function simStep(dt, x, y, vx, vy, flow, fa) {
     const sig = PRM.dsig, r = sig * 2.6, is2 = 1 / (sig * sig);
     const sp = Math.hypot(vx, vy);
     const drag = fa > 0 ? PRM.dragFloat + (PRM.dragSink - PRM.dragFloat) * (1 - fa) : PRM.dragSink;
-    const rate = PRM.dragRate * Math.min(1, sp * sp / .36) * Math.min(1, flow / .25) * dt;   // a slow reposition barely disturbs the surface, a quick stroke drags it
+    // the stream's sideways momentum reaches the surface layer in proportion to the share of it that stays at the surface (wf);
+    // the share that dives carries its momentum down into the cup, and moves the surface only through what it entrains
+    const push = PRM.sinkPush + (1 - PRM.sinkPush) * wf;
+    const rate = PRM.dragRate * push * Math.min(1, sp * sp / .36) * Math.min(1, flow / .25) * dt;   // a slow reposition barely disturbs the surface, a quick stroke drags it
     const i0 = Math.max(1, Math.floor((x - r) * NV)), i1 = Math.min(NV - 1, Math.ceil((x + r) * NV));
     const j0 = Math.max(1, Math.floor((y - r) * NV)), j1 = Math.min(NV - 1, Math.ceil((y + r) * NV));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -273,7 +267,7 @@ function simStep(dt, x, y, vx, vy, flow, fa) {
       k = j * NV + i;
       if (fluid[k] && fluid[k - NV]) {
         const dx = (i + .5) * H - x, dy = j * H - y, w = Math.exp(-(dx * dx + dy * dy) * is2);
-        V[k] += (drag * vy - V[k]) * Math.min(1, w * rate) - PRM.fwd * flow * w * dt;
+        V[k] += (drag * vy - V[k]) * Math.min(1, w * rate) - PRM.fwd * push * flow * w * dt;
       }
     }
   }
@@ -302,9 +296,9 @@ function simStep(dt, x, y, vx, vy, flow, fa) {
       SRC[k] = w; sum += w;
     }
     if (sum > 0) {
-      const sc = PRM.S * fa / (sum * H2);
+      const sc = PRM.S * surfK * fa / (sum * H2);
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) SRC[j * NV + i] *= sc;
-      mean = PRM.S * fa / (fluidList.length * H2);
+      mean = PRM.S * surfK * fa / (fluidList.length * H2);
     }
     srcBox = [i0, i1, j0, j1];
   }
@@ -390,109 +384,93 @@ function resetCup() {
   simEnergy = 0; wamp = 0; fcx = fcy = .5;
 }
 
-/* ───────────── jug, stream and plunge physics (cm, ml, s) ─────────────
-   Jug: a 350 ml pitcher. Milk spills once its level surface reaches the spout lip, and the lip behaves as a small weir
-   (flow grows with head^1.5), so flow depends on tilt and on how much milk is left, and you have to keep tipping.
-   Stream: free fall from the spout, v = sqrt(v0^2 + 2 g fall); it thins as it speeds up.
-   Plunge: the foam is lighter than the coffee, so the stream entering the cup is a negatively buoyant jet (a "fountain").
-   Its densimetric Froude number Fr = v / sqrt(g' r) sets how deep it dives (Turner's scaling, depth ~ r Fr).
-   High, thin streams dive and mix (brown); low, full streams turn round near the surface and the foam floats (white). */
-const CUP_ML = 180, ESP_ML = 45, JUG_ML = 230, UNIT = 9, GR = 981, GP = 200, FRC = 11, QREF = 20, DT = 1 / 60;
-const JUG = { w: 7.4, h: 9.2, b: 5.8, spout: 1.5, L: 7.5 }, CUPR = 4.3, CUPD = 5.2;
+/* ───────────── cup, jug, stream and plunge physics (cm, ml, s) ─────────────
+   Cup: a round bowl (spherical inside), so the surface is a disc whose radius and height follow from the volume poured.
+   Jug: a 350 ml pitcher. Milk spills once its level surface reaches the spout lip; the spout is a V-notch weir, so flow
+        grows with head^2.5 and depends on tilt and on how much milk is left. You have to keep tipping as it empties.
+   Stream: leaves the lip at the weir's critical speed, then it is a projectile: it speeds up as it falls, thins by
+        continuity (r = sqrt(Q / pi v)), and lands ahead of the spout by its horizontal speed times its time of flight.
+   Plunge: microfoam is lighter than coffee, so the stream entering the cup is a fountain in the fluid-mechanics sense.
+        Its vertical Froude number Fr = vz / sqrt(g' r) sets how deep it dives (Turner: depth = 2.46 r Fr when forced).
+        A fast thin stream from height dives and mixes into the coffee; a slow full stream laid on from close to the
+        surface turns round at once and its foam floats, which is what draws the pattern. */
+const GR = 981, GP = 216, FRC = 8, QREF = 20, DT = 1 / 60;
+const ESP_ML = 45, CUP_ML = 180, JUG_ML = 230;
+const CUP = { Rs: 4.35, H: 4.9, wall: .3 }; CUP.Rr = Math.sqrt(CUP.H * (2 * CUP.Rs - CUP.H));
+const JUG = { w: 7.4, h: 9.2, b: 5.8, L: 7.5, Rt: 3.45, Rb: 3.85, sp: 1.0, KV: 16.9 };
+const capVol = h => Math.PI * h * h * (3 * CUP.Rs - h) / 3;
+const levelOf = ml => { let lo = 0, hi = CUP.H; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (capVol(m) < ml) lo = m; else hi = m; } return (lo + hi) / 2; };
 const rad = d => clamp(d, 0, 89) * Math.PI / 180;
 const jugDs = (tilt, ml) => { const tn = Math.tan(rad(tilt)), d0 = ml / (JUG.b * JUG.w); return d0 >= JUG.w / 2 * tn ? d0 + JUG.w / 2 * tn : Math.sqrt(2 * ml / JUG.b * tn); };
 const jugHead = (tilt, ml) => (jugDs(tilt, ml) - JUG.h) * Math.cos(rad(tilt));
-function plunge(Q, v0, fall) {
-  const v = Math.sqrt(v0 * v0 + 2 * GR * fall), r = Math.sqrt(Q / (Math.PI * v)), Fr = v / Math.sqrt(GP * r);
-  return { v, r, Fr, w: 1 / (1 + Math.pow(Fr / FRC, 4)) };
-}
+const fountain = Fr => Fr >= 3 ? 2.46 * Fr : Fr >= 1 ? .82 * Fr * Fr : .81 * Math.pow(Fr, 2 / 3);     // penetration depth over source radius
 
 /* ───────────── game state ───────────── */
 let pattern = 'heart', mode = 'touch', state = 'idle';
-let vol = ESP_ML, jug = JUG_ML, tilt = 0, px = .5, py = .6, pz = 8, clock = 0, restT = 0, uprightT = 0, pourTime = 0, artT = 0, backAway = 0;
-let lx = .5, ly = .58, svx = 0, svy = 0, demo = null, dirty = true;
-const ST = { Q: 0, v0: 0, fall: 0, v: 0, r: 0, Fr: 0, w: 0, fa: 0, depth: 0, drift: 0 };
-const best = {}, cfg = { scale: 1, auto: false, invX: false, invY: false, invZ: false, rec: false };
-try { Object.assign(best, JSON.parse(localStorage.getItem('drypour.best2') || '{}')); Object.assign(cfg, JSON.parse(localStorage.getItem('drypour.cfg') || '{}')); cfg.rec = false; } catch (e) {}
-const saveCfg = () => { try { localStorage.setItem('drypour.cfg', JSON.stringify(cfg)); } catch (e) {} };
+let vol = ESP_ML, jug = JUG_ML, tilt = 0, clock = 0, restT = 0, uprightT = 0, pourTime = 0, artT = 0, flowed = false;
+const HOME = { x: 0, y: 2.2, z: 8 };
+const tip = { x: 0, y: 2.2, z: 8 };                       // spout tip: x right, y toward the jug (the stream is thrown toward -y), z above the rim
+const SF = { h: 0, zs: 0, a: 1, unit: 9 };                // liquid surface: depth, height relative to the rim, radius, cm per sim unit
+let lx = .5, ly = .5, svx = 0, svy = 0, dirty = true, replay = null;
+const ST = { Q: 0, head: 0, v0h: 0, v0z: 0, fall: 0, tf: 0, thr: 0, vz: 0, v: 0, r: 0, Fr: 0, w: 0, fa: 0, depth: 0 };
+const best = {}, cfg = { scale: 1, auto: false, invX: false, invY: false, invZ: false, rec: false, ease: true };
+try { Object.assign(best, JSON.parse(localStorage.getItem('drypour.best3') || '{}')); Object.assign(cfg, JSON.parse(localStorage.getItem('drypour.cfg3') || '{}')); cfg.rec = false; } catch (e) {}
+const saveCfg = () => { try { localStorage.setItem('drypour.cfg3', JSON.stringify(cfg)); } catch (e) {} };
 
 const fillNow = () => vol / CUP_ML;
-const gapNow = () => 3.5 * (1 - Math.sqrt(Math.min(1, fillNow())));      // rim down to the surface, with the cup tipped toward the jug as baristas do
 const mixNow = () => sstep(0, .72, (vol - ESP_ML) / vol);
+function surfUpdate() { SF.h = levelOf(vol); SF.zs = SF.h - CUP.H; SF.a = Math.sqrt(SF.h * (2 * CUP.Rs - SF.h)); SF.unit = SF.a / CR; }
+// lowest the spout can go: it can dip a little way into the mouth of the cup, but never into the liquid
+const tipFloor = () => Math.hypot(tip.x, tip.y) < CUP.Rr - .5 ? Math.max(-1.5, SF.zs + .3) : .3;
 
 function streamPhysics(pouring) {
-  let Q = 0, h = 0;
-  if (pouring && jug > 4) { h = jugHead(tilt, jug); if (h > 0) Q = Math.min(55, 17.7 * JUG.spout * Math.pow(h, 1.5)); }
-  ST.Q = Q; ST.fall = Math.max(.05, pz + gapNow());
-  if (Q <= 0) { ST.fa = ST.w = ST.depth = ST.drift = 0; return; }
-  const v0 = Math.max(8, .6 * Math.sqrt(2 * GR * h)), p = plunge(Q, v0, ST.fall);
-  ST.v0 = v0; ST.v = p.v; ST.r = p.r; ST.Fr = p.Fr; ST.w = p.w;
-  ST.drift = .85 * v0 * (-.4 * v0 + Math.sqrt(.16 * v0 * v0 + 2 * GR * ST.fall)) / GR;
-  ST.depth = Math.min(CUPD - gapNow() - .2, 1.3 * p.r * p.Fr);
-  ST.fa = sstep(.3, .7, p.w) * clamp(Q / QREF, 0, 1.2);
+  let Q = 0, hd = 0;
+  if (pouring && jug > 4) { hd = jugHead(tilt, jug); if (hd > 0) Q = Math.min(60, JUG.KV * Math.pow(hd, 2.5)); }
+  const v0 = Q > 0 ? Math.max(12, 24 * Math.sqrt(hd)) : 16, phi = clamp((tilt - 45) * .9, 0, 45) * Math.PI / 180;
+  ST.Q = Q; ST.head = hd; ST.v0h = v0 * Math.cos(phi); ST.v0z = v0 * Math.sin(phi);
+  ST.fall = Math.max(.05, tip.z - SF.zs);
+  ST.tf = (-ST.v0z + Math.sqrt(ST.v0z * ST.v0z + 2 * GR * ST.fall)) / GR;
+  ST.thr = ST.v0h * ST.tf; ST.vz = ST.v0z + GR * ST.tf; ST.v = Math.hypot(ST.vz, ST.v0h);
+  if (Q <= 0) { ST.fa = ST.w = ST.depth = ST.r = ST.Fr = 0; return; }
+  ST.r = Math.sqrt(Q / (Math.PI * ST.v)); ST.Fr = ST.vz / Math.sqrt(GP * ST.r);
+  ST.w = 1 / (1 + Math.pow(ST.Fr / FRC, 4));
+  ST.depth = Math.min(SF.h - .15, fountain(ST.Fr) * ST.r);
+  ST.fa = sstep(.3, .7, ST.w) * clamp(Q / QREF, 0, 1.2);
 }
-// highest spout height at which this much flow still floats
+// highest spout height (above the rim) at which this much flow still floats its foam
 function floatCeiling(Q) {
-  const g = gapNow(), v0 = 20; let z = -1;
-  for (let h = 0; h <= 12; h += .25) { if (plunge(Q, v0, Math.max(.05, h + g)).w >= .5) z = h; else break; }
+  let z = null;
+  for (let f = .1; f <= 9; f += .2) { const vz = Math.sqrt(2 * GR * f), r = Math.sqrt(Q / (Math.PI * Math.hypot(vz, 20))); if (1 / (1 + Math.pow(vz / Math.sqrt(GP * r) / FRC, 4)) >= .5) z = f + SF.zs; else break; }
   return z;
 }
 
 function advance(dt) {
-  if (state === 'demo') {
-    const s = demo(clock);
-    if (s.done) { state = 'idle'; tilt = 0; setTag('Demo pour'); refreshUI(); }
-    else {                                                   // the demo holds a flow by tipping the same jug you do
-      let rate = s.q <= 0 ? -120 : clamp((s.q - ST.Q) * 5, -90, 90); if (s.q > 0 && ST.Q <= 0) rate = 150;
-      tilt = clamp(tilt + rate * dt, 0, 88); pz = s.z; px = s.x; py = s.y + ST.drift / UNIT;
-    }
-  } else if (state === 'pouring' || state === 'ready') readInput(dt);
-  const pouring = state === 'pouring' || state === 'demo';
+  if (replay) replay.step(dt);
+  if (state === 'pouring' || state === 'ready') readInput(dt);
+  surfUpdate();
+  const pouring = state === 'pouring';
   streamPhysics(pouring);
-  let tx = px, ty = py - ST.drift / UNIT;
+  if (pouring && ST.Q > 0 && !flowed) { flowed = true; onFirstFlow(); }
+  let tx = .5 + tip.x / SF.unit, ty = .5 + (tip.y - ST.thr) / SF.unit;
   const dd = Math.hypot(tx - .5, ty - .5), m = CR - .03; if (dd > m) { tx = .5 + (tx - .5) * m / dd; ty = .5 + (ty - .5) * m / dd; }
   const k = 1 - Math.exp(-dt / .035), nx = lx + (tx - lx) * k, ny = ly + (ty - ly) * k;
   svx = clamp((nx - lx) / dt, -3, 3); svy = clamp((ny - ly) / dt, -3, 3); lx = nx; ly = ny;
   const flowN = clamp(ST.Q / QREF, 0, 1.25);
-  if (flowN > 0 || simEnergy > 1e-9) { simStep(dt, lx, ly, svx, svy, flowN, ST.fa); dirty = true; }
+  surfK = 81 / (SF.unit * SF.unit);
+  if (flowN > 0 || simEnergy > 1e-9) { simStep(dt, lx, ly, svx, svy, flowN, ST.fa, ST.w); dirty = true; }
   if (ST.Q > 0) { vol = Math.min(CUP_ML, vol + ST.Q * dt); jug = Math.max(0, jug - ST.Q * dt); pourTime += dt; if (ST.fa > .4) artT += dt; }
   clock += dt;
   if (state === 'ready') { uprightT = tilt < 28 && mo.gyro < 90 ? uprightT + dt : 0; if (uprightT > .6) beginPour(); }
   else if (state === 'pouring') {
     restT = ST.Q > 0 ? 0 : restT + dt;
-    if (vol >= CUP_ML - .5 || (fillNow() > .6 && restT > 1.4)) finish();
+    if (vol >= CUP_ML - .5 || jug <= 4 || (fillNow() > .6 && restT > 1.4)) finish();
   } else if (state === 'settling') { restT += dt; if (restT > .9) showScore(); }
 }
 
-/* demo pours: the reference for each pattern, poured with the same physics */
-function makeDemo(kind) {
-  let ph = 0, t0 = 0, y0 = .64; const f1 = kind === 'rosetta' ? .5 : .55, f2 = .9;
-  return t => {
-    const f = fillNow(), u = t - t0;
-    if (ph === 0) {                                                   // base: high and thin, small circles
-      if (f >= f1) { ph = 1; t0 = t; }
-      return { x: .5 + .05 * Math.cos(t * 2.4), y: .54 + .05 * Math.sin(t * 2.4), z: 7, q: 9 };
-    }
-    if (ph === 1) {                                                   // drop to the surface, open up the flow
-      if (f >= f2) { ph = 2; t0 = t; return { x: .5, y: y0, z: .3, q: 6 }; }
-      const z = lerp(7, .3, u / .35);
-      if (kind !== 'rosetta') { y0 = .64; return { x: .5, y: lerp(.56, .64, u / .35), z, q: 20 }; }
-      const g = (f - f1) / (f2 - f1), go = sstep(.12, .2, g);
-      y0 = lerp(.45, .76, (g - .12) / .88);
-      return { x: .5 + go * lerp(.07, .04, g) * Math.sin(u * 2 * Math.PI * 2), y: y0, z, q: 18 };
-    }
-    if (u < .4) return { x: .5, y: lerp(y0, y0 + .02, u / .4), z: lerp(.3, 5, u / .3), q: 6 };       // lift and thin the stream
-    if (u < 1.1) { const s = (u - .4) / .7; return { x: .5, y: lerp(y0 + .02, .2, s), z: 5, q: lerp(6, 1.2, (s - .55) / .45) }; }   // strike through
-    if (u < 1.5) return { x: .5, y: .2, z: 5, q: 0 };
-    return { done: true };
-  };
-}
-
 function newCup() {
-  resetCup(); vol = ESP_ML; jug = JUG_ML; tilt = 0; px = lx = .5; py = .6; ly = .58; pz = 8; svx = svy = 0;
-  clock = restT = uprightT = pourTime = artT = backAway = 0; ST.Q = ST.fa = ST.w = ST.depth = ST.drift = 0; dirty = true;
+  resetCup(); vol = ESP_ML; jug = JUG_ML; tilt = 0; tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; lx = .5; ly = .5; svx = svy = 0; flowed = false;
+  clock = restT = uprightT = pourTime = artT = 0; ST.Q = ST.fa = ST.w = ST.depth = 0; surfUpdate(); dirty = true;
 }
-function startDemo() { newCup(); demo = makeDemo(pattern === 'free' ? 'heart' : pattern); state = 'demo'; setTag('Demo pour'); refreshUI(); }
 function finish() { state = 'settling'; restT = 0; if (rec.on) { rec.on = false; rec.done = true; } refreshUI(); }
 
 /* ───────────── scoring ───────────── */
@@ -545,339 +523,316 @@ function analyse() {
     for (let j = 0; j < n; j++) { const w = i >= 0 && i < n ? W[j * n + i] : 0; if (w && !prev) runs++; prev = w; }
     layers += runs / 4;
   }
-  return { n, W, cover, sym, iou, layers, off: Math.hypot(mx - CX, my - CY) / CR };
+  // heart features, measured directly: the cleft on the jug side (how far the middle sits below the two lobes) and the taper
+  // to a point on the far side (how narrow the pattern is near its far end), both relative to the pattern's own size
+  let j0 = n, j1 = -1, wmax = 0; const wid = new Int16Array(n), top = new Int16Array(n).fill(-1);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (W[j * n + i]) { wid[j]++; if (j < j0) j0 = j; if (j > j1) j1 = j; if (j > top[i]) top[i] = j; }
+  for (let j = j0; j <= j1; j++) if (wid[j] > wmax) wmax = wid[j];
+  const hgt = j1 - j0 + 1, ia = Math.round(mx * n - .5); let tl = -1, tr = -1, ta = -1;
+  ta = n; for (let i = 0; i < n; i++) { if (i < ia - 4) tl = Math.max(tl, top[i]); else if (i > ia + 4) tr = Math.max(tr, top[i]); else if (top[i] >= 0) ta = Math.min(ta, top[i]); }
+  const cleft = tl < 0 || tr < 0 || ta === n ? 0 : (Math.min(tl, tr) - ta) / hgt;
+  let wp = 0, np = 0; for (let j = j0 + Math.round(.08 * hgt); j <= j0 + Math.round(.2 * hgt); j++) { wp += wid[j]; np++; }
+  const taper = np ? wp / np / wmax : 1;
+  // outline symmetry: how evenly the pattern reaches out either side of its own axis, row by row (fine layers do not count against it)
+  let smin = 0, smax = 0;
+  for (let j = j0; j <= j1; j++) { let a0 = -1, a1 = -1; for (let i = 0; i < n; i++) if (W[j * n + i]) { if (a0 < 0) a0 = i; a1 = i; }
+    if (a0 < 0) continue; const l = Math.max(0, mx * n - a0), r = Math.max(0, a1 + 1 - mx * n); smin += Math.min(l, r); smax += Math.max(l, r); }
+  const symO = smax ? smin / smax : 0;
+  return { n, W, cover, sym, symO, iou, layers, cleft, taper, off: Math.hypot(mx - CX, my - CY) / CR };
 }
 const band = (v, lo0, lo1, hi1, hi0) => v < lo1 ? clamp((v - lo0) / (lo1 - lo0), 0, 1) : v > hi1 ? clamp((hi0 - v) / (hi0 - hi1), 0, 1) : 1;
 function scorePour(p) {
   const a = analyse();
   if (a.empty) return { total: 0, rows: [['No foam on the surface', 0, 100]], a };
-  const sym = clamp((a.sym - .5) / (p === 'rosetta' ? .34 : .42), 0, 1), cen = clamp(1 - a.off / .4, 0, 1);
+  const sym = p === 'rosetta' ? clamp((a.symO - .5) / .38, 0, 1) : clamp((a.sym - .5) / .42, 0, 1), cen = clamp(1 - a.off / .4, 0, 1);
   let rows;
-  if (p === 'heart') rows = [['Shape vs heart', clamp((a.iou - .72) / .13, 0, 1), 55], ['Symmetry', sym, 20], ['Foam coverage', band(a.cover, .06, .2, .45, .7), 12], ['Centred in cup', cen, 13]];
+  if (p === 'heart') rows = [['Shape vs heart', clamp((a.iou - .72) / .14, 0, 1), 35], ['Cleft between the lobes', clamp(a.cleft / .16, 0, 1), 12], ['Drawn to a point', clamp((.72 - a.taper) / .3, 0, 1), 12],
+    ['Symmetry', sym, 18], ['Foam coverage', band(a.cover, .06, .2, .45, .7), 10], ['Centred in cup', cen, 13]];
   else if (p === 'rosetta') rows = [['Layers (' + a.layers.toFixed(1) + ' crossed)', clamp((a.layers - 1.5) / 3.5, 0, 1), 40], ['Symmetry', sym, 30], ['Foam coverage', band(a.cover, .06, .18, .45, .7), 15], ['Centred in cup', cen, 15]];
   else rows = [['Symmetry', sym, 45], ['Foam coverage', band(a.cover, .05, .15, .5, .75), 30], ['Centred in cup', cen, 25]];
   rows = rows.map(r => [r[0], Math.round(r[1] * r[2]), r[2]]);
   return { total: rows.reduce((s, r) => s + r[1], 0), rows, a };
 }
-function showScore() {
-  state = 'scored';
-  const r = scorePour(pattern), name = { heart: 'Heart', rosetta: 'Rosetta', free: 'Free pour' }[pattern];
-  const prev = best[pattern] || 0, isBest = r.total > prev;
-  if (isBest) { best[pattern] = r.total; try { localStorage.setItem('drypour.best', JSON.stringify(best)); } catch (e) {} }
-  $('#sheetTitle').textContent = 'Score sheet · ' + name;
-  $('#total').firstChild.nodeValue = r.total;
-  $('#verdict').textContent = r.total >= 90 ? 'Throwdown ready.' : r.total >= 75 ? 'Café quality.' : r.total >= 55 ? 'Recognisable. Keep going.' : r.total >= 30 ? 'Abstract.' : 'That one is a flat white.';
-  $('#rows').innerHTML = r.rows.map(x => `<li><span>${x[0]}</span><span>${x[1]}<i> / ${x[2]}</i></span></li>`).join('');
-  $('#note').textContent = (isBest ? 'New personal best. ' : 'Personal best ' + prev + '. ') + 'Cup shown turned to face the drinker. Poured ' + Math.round(vol - ESP_ML) + ' ml in ' + pourTime.toFixed(1) + ' s.';
-  const sc = $('#served').getContext('2d'); drawScene(sc, 208, { served: true });
-  $('#sheet').hidden = false; refreshUI();
-}
 
-/* ───────────── drawing ───────────── */
-const cup = $('#cup'), ctx = cup.getContext('2d');
+/* ───────────── drawing: the cup seen from across the bench, the jug coming in from the top ─────────────
+   One oblique view, like a camera looking down at the cup from the far side. The jug enters from the top of the screen with its
+   spout toward you, so the spout tip is the single point you aim with. Raise the phone and the jug rises and the stream lengthens;
+   the cup is a real bowl, so you see the liquid climb the wall as it fills. Everything is drawn in centimetres through one projection. */
+const scene = $('#scene'), ctx = scene.getContext('2d');
 const liq = document.createElement('canvas'); liq.width = liq.height = ND;
 const lctx = liq.getContext('2d'), limg = lctx.createImageData(ND, ND);
-let S = 300, dpr = 1;
-const geo = s => ({ cx: s * .47, cy: s * .485, Ro: s * .43, Ri: s * .43 * .9, sc: s * .43 * .9 / CR });
+const EL = 50 * Math.PI / 180, SE = Math.sin(EL), CE = Math.cos(EL), TAU = Math.PI * 2;
+let VW = 360, VH = 480, dpr = 1, zoomZ = 8;
+const VU = { s: 24, cx: 180, cy: 280 };
+const PX = X => VU.cx + VU.s * X, PY = (Y, Z) => VU.cy - VU.s * (Y * SE + Z * CE);
 
 function paintLiquid() {
   const px = limg.data, mix = mixNow();
   const d0r = 70 + 62 * mix, d0g = 33 + 50 * mix, d0b = 14 + 36 * mix;       // dark crema → latte tan as milk mixes in
   const d1r = 186 + 26 * mix, d1g = 114 + 44 * mix, d1b = 52 + 52 * mix;
   for (let n = 0; n < dyeList.length; n++) {
-    const k = dyeList[n], d = D[k], c = C[k], t = d <= .3 ? 0 : d >= .7 ? 1 : (d - .3) * 2.5, w = t * t * (3 - 2 * t), sh = .93 + .07 * d, o = k * 4;
-    px[o] = (d0r + (d1r - d0r) * c) * (1 - w) + 248 * sh * w;
-    px[o + 1] = (d0g + (d1g - d0g) * c) * (1 - w) + 239 * sh * w;
-    px[o + 2] = (d0b + (d1b - d0b) * c) * (1 - w) + 224 * sh * w;
+    const k = dyeList[n], d = D[k], c = C[k], t = d <= .3 ? 0 : d >= .7 ? 1 : (d - .3) * 2.5, w = t * t * (3 - 2 * t), o = k * 4;
+    let sh = .94 + .06 * d + .55 * (d - D[k + ND]) + .25 * (c - C[k + ND]);    // foam stands a little proud of the crema: light it from the far side
+    sh = sh < .8 ? .8 : sh > 1.06 ? 1.06 : sh;
+    px[o] = Math.min(255, ((d0r + (d1r - d0r) * c) * (1 - w) + 250 * w) * sh);
+    px[o + 1] = Math.min(255, ((d0g + (d1g - d0g) * c) * (1 - w) + 241 * w) * sh);
+    px[o + 2] = Math.min(255, ((d0b + (d1b - d0b) * c) * (1 - w) + 226 * w) * sh);
     px[o + 3] = 255;
   }
   lctx.putImageData(limg, 0, 0);
 }
-function drawScene(c, s, o) {
-  const g = geo(s), TAU = Math.PI * 2;
-  c.clearRect(0, 0, s, s);
-  let gr = c.createRadialGradient(g.cx + s * .02, g.cy + s * .04, g.Ro * .7, g.cx + s * .02, g.cy + s * .04, g.Ro * 1.2);
-  gr.addColorStop(0, 'rgba(1,10,12,.6)'); gr.addColorStop(1, 'rgba(1,10,12,0)');
-  c.fillStyle = gr; c.beginPath(); c.arc(g.cx + s * .02, g.cy + s * .04, g.Ro * 1.2, 0, TAU); c.fill();
-  // handle
-  c.lineCap = 'round'; c.lineWidth = s * .05; c.strokeStyle = '#d9d2c5';
-  c.beginPath(); c.ellipse(g.cx + g.Ro + s * .012, g.cy, s * .075, s * .09, 0, -Math.PI * .6, Math.PI * .6); c.stroke();
-  // ceramic
-  gr = c.createRadialGradient(g.cx - g.Ro * .3, g.cy - g.Ro * .35, g.Ro * .2, g.cx, g.cy, g.Ro);
-  gr.addColorStop(0, '#fbf7ee'); gr.addColorStop(.8, '#ece5d8'); gr.addColorStop(1, '#cfc7b8');
-  c.fillStyle = gr; c.beginPath(); c.arc(g.cx, g.cy, g.Ro, 0, TAU); c.fill();
-  c.fillStyle = '#b9b0a0'; c.beginPath(); c.arc(g.cx, g.cy, g.Ri * 1.025, 0, TAU); c.fill();
-  // liquid
-  c.save(); c.beginPath(); c.arc(g.cx, g.cy, g.Ri, 0, TAU); c.clip();
-  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-  c.translate(g.cx, g.cy); if (o.served) c.rotate(Math.PI);
-  c.drawImage(liq, -.5 * g.sc, -.5 * g.sc, g.sc, g.sc);
-  c.restore();
-  gr = c.createRadialGradient(g.cx, g.cy, g.Ri * .8, g.cx, g.cy, g.Ri);
-  gr.addColorStop(0, 'rgba(40,16,4,0)'); gr.addColorStop(1, 'rgba(40,16,4,.42)');
-  c.fillStyle = gr; c.beginPath(); c.arc(g.cx, g.cy, g.Ri, 0, TAU); c.fill();
-  c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = s * .012;
-  c.beginPath(); c.arc(g.cx, g.cy, g.Ri * .9, Math.PI * 1.08, Math.PI * 1.36); c.stroke();
-  const ux = x => g.cx + (x - .5) * g.sc, uy = y => g.cy + (y - .5) * g.sc;
-  if (o.guide && pattern !== 'free') {
-    c.save(); c.setLineDash([s * .012, s * .016]); c.lineWidth = Math.max(1.5, s * .005); c.strokeStyle = 'rgba(255,255,255,.55)'; c.beginPath();
-    if (pattern === 'heart') HEART.pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](ux(.5 + .31 * p[0]), uy(.53 + .31 * p[1])));
-    else { c.moveTo(ux(.5), uy(.83));
-      c.bezierCurveTo(ux(.36), uy(.7), ux(.2), uy(.44), ux(.33), uy(.24)); c.bezierCurveTo(ux(.4), uy(.14), ux(.6), uy(.14), ux(.67), uy(.24));
-      c.bezierCurveTo(ux(.8), uy(.44), ux(.64), uy(.7), ux(.5), uy(.83));
-      for (let i = 0; i < 4; i++) { const y = .36 + i * .1, w = .19 - i * .035; c.moveTo(ux(.5 - w), uy(y + .05)); c.quadraticCurveTo(ux(.5), uy(y - .07), ux(.5 + w), uy(y + .05)); } }
-    c.stroke(); c.restore();
+
+const ell = (c, x, y, rx, ry) => { c.beginPath(); c.ellipse(x, y, Math.max(.01, rx), Math.max(.01, ry), 0, 0, TAU); };
+function steel(c, x0, x1) {
+  const g = c.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, '#50656c'); g.addColorStop(.12, '#8fa3a9'); g.addColorStop(.3, '#eef3f4'); g.addColorStop(.42, '#b9c7cb'); g.addColorStop(.72, '#84989e'); g.addColorStop(.9, '#aab9bd'); g.addColorStop(1, '#4a5d63');
+  return g;
+}
+
+function drawCup(c, o) {
+  const s = VU.s, cx = VU.cx, cy = VU.cy, Rr = CUP.Rr, Ro = Rr + CUP.wall, zc = CUP.Rs - CUP.H, Rso = CUP.Rs + CUP.wall;
+  const scy = PY(0, zc), zt = -CUP.H - .5, sy0 = PY(0, zt);
+  let g;
+  if (!o.served) {
+    // saucer and the shadow the cup throws on it
+    g = c.createRadialGradient(cx - 2 * s, sy0 - 2 * s, s, cx, sy0, 6.6 * s);
+    g.addColorStop(0, '#f4efe4'); g.addColorStop(.75, '#e2dacb'); g.addColorStop(1, '#bdb4a3');
+    c.save(); c.translate(0, sy0); c.scale(1, SE); c.translate(0, -sy0);
+    c.fillStyle = 'rgba(2,12,14,.45)'; ell(c, cx + .5 * s, sy0 + .9 * s, 6.9 * s, 6.9 * s); c.fill();
+    c.fillStyle = g; ell(c, cx, sy0, 6.5 * s, 6.5 * s); c.fill();
+    c.strokeStyle = 'rgba(120,108,90,.35)'; c.lineWidth = .08 * s; ell(c, cx, sy0, 4.3 * s, 4.3 * s); c.stroke();
+    g = c.createRadialGradient(cx + .6 * s, sy0 + 1.2 * s, 2 * s, cx + .6 * s, sy0 + 1.2 * s, 5.6 * s);
+    g.addColorStop(0, 'rgba(40,30,18,.5)'); g.addColorStop(1, 'rgba(40,30,18,0)'); c.fillStyle = g; ell(c, cx + .6 * s, sy0 + 1.2 * s, 5.6 * s, 5.6 * s); c.fill();
+    c.restore();
   }
-  if (o.stream) {
-    const x = ux(lx), y = uy(ly), jx = ux(px), jy = uy(py), TAUv = Math.PI * 2;
-    if (ST.Q > 0) {
-      const r = Math.max(2, ST.r / UNIT * g.sc);
-      c.fillStyle = 'rgba(255,252,244,.95)'; c.beginPath(); c.arc(x, y, r, 0, TAUv); c.fill();
-      c.strokeStyle = 'rgba(255,252,244,.4)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r * (1.9 + .5 * Math.sin(clock * 20)), 0, TAUv); c.stroke();
-    } else { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.beginPath(); c.arc(jx, jy, s * .014, 0, TAUv); c.stroke(); }
-    // jug spout from above: it grows and its shadow drifts away as the jug lifts off the cup
-    const hk = clamp(pz / 12, 0, 1), kz = 1 + .55 * hk, sw = s * .048 * kz, sl = s * .1 * kz, yy = jy + s * .024;
-    c.fillStyle = 'rgba(0,0,0,' + (.28 - .16 * hk) + ')';
-    c.beginPath(); c.ellipse(jx + s * .05 * hk, yy + sl * .55 + s * .09 * hk, sw * 1.1, sl * .5, 0, 0, TAUv); c.fill();
-    gr = c.createLinearGradient(jx - sw, 0, jx + sw, 0); gr.addColorStop(0, 'rgba(125,148,154,.9)'); gr.addColorStop(.45, 'rgba(232,240,242,.94)'); gr.addColorStop(1, 'rgba(110,132,138,.9)');
-    c.fillStyle = gr; c.beginPath(); c.moveTo(jx, yy); c.quadraticCurveTo(jx + sw * .5, yy + sl * .35, jx + sw, yy + sl); c.lineTo(jx - sw, yy + sl); c.quadraticCurveTo(jx - sw * .5, yy + sl * .35, jx, yy); c.fill();
+  // handle, then the bowl
+  c.lineCap = 'round'; c.strokeStyle = '#d8d0c1'; c.lineWidth = .8 * s;
+  c.beginPath(); c.ellipse(cx + (Rso + .5) * s, PY(0, -2.2), 1.5 * s, 1.7 * s * CE + .5 * s, 0, -Math.PI * .55, Math.PI * .55); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = .16 * s;
+  c.beginPath(); c.ellipse(cx + (Rso + .5) * s, PY(0, -2.2) - .1 * s, 1.5 * s, 1.7 * s * CE + .5 * s, 0, -Math.PI * .45, -Math.PI * .1); c.stroke();
+  g = c.createRadialGradient(cx - 2.2 * s, scy + .5 * s, .5 * s, cx - .6 * s, scy, Rso * s * 1.05);
+  g.addColorStop(0, '#fffdf6'); g.addColorStop(.45, '#eee7da'); g.addColorStop(.85, '#cfc6b5'); g.addColorStop(1, '#a89e8c');
+  c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy, Ro * s, Ro * s * SE, 0, Math.PI, TAU); c.arc(cx, scy, Rso * s, 0, Math.PI); c.closePath(); c.fill();
+  // inside wall, lit on the far side
+  c.save(); ell(c, cx, cy, Rr * s, Rr * s * SE); c.clip();
+  g = c.createLinearGradient(0, cy - Rr * s * SE, 0, cy + Rr * s * SE);
+  g.addColorStop(0, '#f3ecdf'); g.addColorStop(.55, '#d9d0bf'); g.addColorStop(1, '#a79c89'); c.fillStyle = g; c.fillRect(cx - Rr * s, cy - Rr * s, 2 * Rr * s, 2 * Rr * s);
+  const lcy = PY(0, SF.zs), la = SF.a * s, un = SF.unit * s;
+  g = c.createRadialGradient(cx, lcy, la * .9, cx, lcy, la * 1.25); g.addColorStop(0, 'rgba(70,52,30,.5)'); g.addColorStop(1, 'rgba(70,52,30,0)');
+  c.save(); c.translate(0, lcy); c.scale(1, SE); c.translate(0, -lcy); c.fillStyle = g; ell(c, cx, lcy, la * 1.25, la * 1.25); c.fill(); c.restore();
+  // the liquid surface: the simulation's own picture, laid flat at the current level
+  c.save(); ell(c, cx, lcy, la, la * SE); c.clip();
+  c.save(); c.translate(cx - un / 2, lcy + un * SE / 2); c.scale(un / ND, -un * SE / ND);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(liq, 0, 0);
+  if (o.guide && pattern !== 'free') {
+    const u = x => x * ND;
+    c.setLineDash([4, 5]); c.lineWidth = 1.5; c.strokeStyle = 'rgba(255,255,255,.5)'; c.beginPath();
+    if (pattern === 'heart') HEART.pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](u(.5 + .31 * p[0]), u(.53 + .31 * p[1])));
+    else { c.moveTo(u(.5), u(.83));
+      c.bezierCurveTo(u(.36), u(.7), u(.2), u(.44), u(.33), u(.24)); c.bezierCurveTo(u(.4), u(.14), u(.6), u(.14), u(.67), u(.24));
+      c.bezierCurveTo(u(.8), u(.44), u(.64), u(.7), u(.5), u(.83));
+      for (let i = 0; i < 4; i++) { const y = .36 + i * .1, w = .19 - i * .035; c.moveTo(u(.5 - w), u(y + .05)); c.quadraticCurveTo(u(.5), u(y - .07), u(.5 + w), u(y + .05)); } }
+    c.stroke(); c.setLineDash([]);
+  }
+  c.restore();
+  // gloss, meniscus, and the shade of the near wall when the cup is still low
+  c.save(); c.translate(0, lcy); c.scale(1, SE); c.translate(0, -lcy);
+  g = c.createRadialGradient(cx, lcy, la * .78, cx, lcy, la); g.addColorStop(0, 'rgba(40,16,4,0)'); g.addColorStop(1, 'rgba(40,16,4,.4)'); c.fillStyle = g; ell(c, cx, lcy, la, la); c.fill();
+  g = c.createRadialGradient(cx - la * .35, lcy + la * .5, 0, cx - la * .35, lcy + la * .5, la * .7); g.addColorStop(0, 'rgba(255,255,255,.13)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; ell(c, cx, lcy, la, la); c.fill();
+  c.restore();
+  const deep = clamp(-SF.zs / 3, 0, 1);
+  g = c.createLinearGradient(0, cy + Rr * s * SE, 0, cy + Rr * s * SE - (.5 + 2.9 * deep) * s); g.addColorStop(0, 'rgba(20,10,4,' + (.06 + .6 * deep) + ')'); g.addColorStop(1, 'rgba(20,10,4,0)');
+  c.fillStyle = g; c.fillRect(cx - la, lcy - la, 2 * la, 2 * la + 4 * s);
+  if (!o.served) drawOnSurface(c, o, lcy);
+  c.restore();
+  c.restore();
+  // rim
+  g = c.createLinearGradient(cx - Ro * s, cy - Ro * s, cx + Ro * s, cy + Ro * s); g.addColorStop(0, '#fffdf7'); g.addColorStop(.6, '#ebe4d6'); g.addColorStop(1, '#c9c0af');
+  c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy, Ro * s, Ro * s * SE, 0, 0, TAU); c.ellipse(cx, cy, Rr * s, Rr * s * SE, 0, 0, TAU); c.fill('evenodd');
+  c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = .09 * s; c.beginPath(); c.ellipse(cx, cy, (Rr + .16) * s, (Rr + .16) * s * SE, 0, Math.PI * 1.05, Math.PI * 1.45); c.stroke();
+}
+
+// things lying on the liquid: the jug's shadow, where the stream goes in, and the aiming ring
+function drawOnSurface(c, o, lcy) {
+  const s = VU.s, live = o.live;
+  if (!live) return;
+  const fx = PX(tip.x), fy = PY(tip.y + 1.6, SF.zs), k = 1 / (1 + ST.fall / 5);
+  let g = c.createRadialGradient(fx, fy, 0, fx, fy, (2.4 + .12 * ST.fall) * s); g.addColorStop(0, 'rgba(15,8,2,' + (.38 * k) + ')'); g.addColorStop(1, 'rgba(15,8,2,0)');
+  c.save(); c.translate(0, fy); c.scale(1, SE); c.translate(0, -fy); c.fillStyle = g; ell(c, fx, fy, 4 * s, 4 * s); c.fill(); c.restore();
+  const x = PX((lx - .5) * SF.unit), y = PY((ly - .5) * SF.unit, SF.zs);
+  if (ST.Q > 0) {
+    const r = Math.max(1.5, ST.r * s);
+    if (ST.w < .5) {                       // diving: a dark dimple with ripples running out
+      c.fillStyle = 'rgba(30,14,4,.45)'; ell(c, x, y, r * 2.1, r * 2.1 * SE); c.fill();
+      c.strokeStyle = 'rgba(255,244,225,.3)'; c.lineWidth = 1.2;
+      for (let i = 0; i < 2; i++) { const q = (clock * 2.4 + i * .5) % 1; c.globalAlpha = 1 - q; ell(c, x, y, r * (2.2 + 5 * q), r * (2.2 + 5 * q) * SE); c.stroke(); } c.globalAlpha = 1;
+    } else { c.fillStyle = 'rgba(255,252,244,.9)'; ell(c, x, y, r * 1.5, r * 1.5 * SE); c.fill(); }
+  } else if (state !== 'settling' && state !== 'scored') {
+    c.strokeStyle = 'rgba(255,179,71,.95)'; c.lineWidth = 2; ell(c, x, y, .5 * s, .5 * s * SE); c.stroke();
+    c.beginPath(); c.moveTo(x - .9 * s, y); c.lineTo(x - .25 * s, y); c.moveTo(x + .25 * s, y); c.lineTo(x + .9 * s, y); c.stroke();
   }
 }
 
-/* side-on view: where the jug is in space, the falling stream, and what the milk does under the surface */
-const side = $('#side'), sctx = side.getContext('2d');
-let SW = 300, SH = 150;
-function liquidCSS(cv, a) {
-  const m = mixNow(), r = (70 + 62 * m) + (116 - 36 * m) * cv, g = (33 + 50 * m) + (81 - 6 * m) * cv, b = (14 + 36 * m) + (38 + 16 * m) * cv;
-  return 'rgba(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ',' + (a == null ? 1 : a) + ')';
+function drawStream(c) {
+  if (ST.Q <= 0) return;
+  const s = VU.s, n = 14, L = [], Rt = [];
+  for (let i = 0; i <= n; i++) {
+    const t = ST.tf * i / n, vz = ST.v0z + GR * t, v = Math.hypot(vz, ST.v0h);
+    const x = PX(tip.x), y = PY(tip.y - ST.v0h * t, tip.z - ST.v0z * t - .5 * GR * t * t);
+    const w = Math.max(.9, Math.max(Math.sqrt(ST.Q / (Math.PI * v)), i === 0 ? .32 : 0) * s);
+    L.push([x - w, y]); Rt.push([x + w, y]);
+  }
+  c.save(); c.beginPath(); c.rect(0, 0, VW, VU.cy); c.ellipse(VU.cx, VU.cy, CUP.Rr * s, CUP.Rr * s * SE, 0, 0, TAU); c.clip();
+  const g = c.createLinearGradient(L[0][0], 0, Rt[0][0], 0); g.addColorStop(0, '#fffaf0'); g.addColorStop(.6, '#f6eedf'); g.addColorStop(1, '#d9ccb4');
+  c.fillStyle = g; c.beginPath(); L.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1])); for (let i = n; i >= 0; i--) c.lineTo(Rt[i][0], Rt[i][1]); c.closePath(); c.fill();
+  c.restore();
 }
-function drawSide(c, W, Hh) {
-  c.clearRect(0, 0, W, Hh);
-  const s = Math.min(W / 26, Hh / 20.5), X0 = W * .56, Z0 = Hh - 6.2 * s, X = x => X0 + x * s, Z = z => Z0 - z * s, TAUv = Math.PI * 2;
-  const gap = gapNow(), zs = -gap, pouring = ST.Q > 0;
-  // height scale, with the band where foam would float at this flow
-  const rx = 26, zc = floatCeiling(pouring ? ST.Q : 18);
-  c.font = '500 10px "IBM Plex Mono", ui-monospace, monospace'; c.textBaseline = 'middle'; c.textAlign = 'left';
-  if (zc >= 0) { c.fillStyle = 'rgba(246,238,223,.16)'; c.fillRect(rx - 4, Z(zc + .25), W - rx + 4, (zc + .25) * s); c.fillStyle = 'rgba(246,238,223,.6)'; c.textAlign = 'right'; c.fillText('FOAM FLOATS BELOW THIS', W - 8, Z(zc + .25) - 7); }
-  c.strokeStyle = 'rgba(198,209,212,.45)'; c.lineWidth = 1; c.beginPath(); c.moveTo(rx, Z(0)); c.lineTo(rx, Z(14));
-  for (let z = 0; z <= 14; z++) { c.moveTo(rx, Z(z)); c.lineTo(rx - (z % 5 ? 3 : 7), Z(z)); } c.stroke();
-  c.fillStyle = 'rgba(198,209,212,.7)'; c.textAlign = 'right';
-  for (const z of [0, 5, 10]) c.fillText(z + '', rx - 9, Z(z));
-  c.fillStyle = '#ffb347'; c.beginPath(); c.moveTo(rx + 1, Z(pz)); c.lineTo(rx + 8, Z(pz) - 4.5); c.lineTo(rx + 8, Z(pz) + 4.5); c.fill();
-  // cup
-  const bowl = () => { c.beginPath(); c.moveTo(X(-CUPR), Z(0)); c.bezierCurveTo(X(-CUPR), Z(-CUPD * .78), X(-2.7), Z(-CUPD), X(-1.5), Z(-CUPD)); c.lineTo(X(1.5), Z(-CUPD)); c.bezierCurveTo(X(2.7), Z(-CUPD), X(CUPR), Z(-CUPD * .78), X(CUPR), Z(0)); };
-  c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#e6dfd2';
-  c.lineWidth = .42 * s; c.beginPath(); c.ellipse(X(CUPR + .7), Z(-2.1), 1.05 * s, 1.45 * s, 0, -Math.PI * .5, Math.PI * .5); c.stroke();
-  c.fillStyle = '#e6dfd2'; c.fillRect(X(-1.9), Z(-CUPD - .2), 3.8 * s, .55 * s);
-  c.save(); bowl(); c.closePath(); c.clip();
-  c.fillStyle = liquidCSS(.5); c.fillRect(X(-CUPR), Z(zs), 2 * CUPR * s, (CUPD + zs) * s + 4);
-  const xl = (.5 - ly) * UNIT;
-  if (pouring) {                                                // the milk under the surface: how deep it dives before it turns back
-    const d = Math.max(.25, ST.depth), w0 = Math.max(.12, ST.r), w1 = w0 + .22 * d + .25;
-    const gd = c.createLinearGradient(0, Z(zs), 0, Z(zs - d)); gd.addColorStop(0, 'rgba(250,244,232,.95)'); gd.addColorStop(.55, 'rgba(250,244,232,' + (.35 + .4 * ST.w) + ')'); gd.addColorStop(1, 'rgba(250,244,232,0)');
-    c.fillStyle = gd; c.beginPath(); c.moveTo(X(xl - w0), Z(zs)); c.quadraticCurveTo(X(xl - w1), Z(zs - d * .7), X(xl), Z(zs - d)); c.quadraticCurveTo(X(xl + w1), Z(zs - d * .7), X(xl + w0), Z(zs)); c.fill();
+
+function drawJug(c) {
+  const s = VU.s, th = rad(tilt), sn = Math.sin(th), cs = Math.cos(th);
+  const a = [0, -sn, cs], d = [0, -cs, -sn];                      // jug axis (base to rim) and the direction the spout points
+  const k = Math.sin(th + EL), off = JUG.Rt + JUG.sp;
+  const rim = [tip.x - d[0] * off, tip.y - d[1] * off, tip.z - d[2] * off], base = [rim[0] - a[0] * JUG.h, rim[1] - a[1] * JUG.h, rim[2] - a[2] * JUG.h];
+  const rx = PX(rim[0]), ry = PY(rim[1], rim[2]), bx = PX(base[0]), by = PY(base[1], base[2]), Rt = JUG.Rt * s, Rb = JUG.Rb * s;
+  const pt = (o, al, r, t) => { const c0 = Math.cos(al) * r, s0 = Math.sin(al) * r; return [PX(o[0] + s0 + a[0] * t), PY(o[1] + c0 * d[1] + a[1] * t, o[2] + c0 * d[2] + a[2] * t)]; };
+  // handle (far side), then the body
+  const h0 = pt(rim, Math.PI, JUG.Rt, -1.3), h1 = pt(base, Math.PI, JUG.Rb, 2.6), hm = pt(rim, Math.PI, JUG.Rt + 5.2, -JUG.h * .45);
+  c.lineCap = 'round'; c.strokeStyle = '#6f858c'; c.lineWidth = .95 * s; c.beginPath(); c.moveTo(h0[0], h0[1]); c.quadraticCurveTo(hm[0], hm[1], h1[0], h1[1]); c.stroke();
+  c.strokeStyle = '#c3d0d3'; c.lineWidth = .3 * s; c.beginPath(); c.moveTo(h0[0], h0[1]); c.quadraticCurveTo(hm[0], hm[1], h1[0], h1[1]); c.stroke();
+  c.fillStyle = steel(c, bx - Rb, bx + Rb);
+  c.beginPath(); c.moveTo(rx - Rt, ry); c.lineTo(rx + Rt, ry); c.lineTo(bx + Rb, by); c.lineTo(bx - Rb, by); c.closePath(); c.fill();
+  ell(c, bx, by, Rb, Rb * Math.abs(k)); c.fill(); ell(c, rx, ry, Rt, Rt * Math.abs(k)); c.fill();
+  // spout lip
+  const pl = pt(rim, -.55, JUG.Rt, 0), pr = pt(rim, .55, JUG.Rt, 0), tp = [PX(tip.x), PY(tip.y, tip.z)];
+  c.fillStyle = steel(c, pl[0], pr[0]); c.beginPath(); c.moveTo(pl[0], pl[1]); c.quadraticCurveTo(tp[0] - .25 * s, tp[1], tp[0], tp[1] + .12 * s); c.quadraticCurveTo(tp[0] + .25 * s, tp[1], pr[0], pr[1]); c.closePath(); c.fill();
+  // the mouth: inside wall and the milk lying level in it
+  c.save(); ell(c, rx, ry, Rt * .95, Rt * .95 * Math.abs(k)); c.clip();
+  let g = c.createLinearGradient(0, ry - Rt, 0, ry + Rt); g.addColorStop(0, '#93a6ac'); g.addColorStop(1, '#3c4d53'); c.fillStyle = g; c.fillRect(rx - Rt, ry - Rt, 2 * Rt, 2 * Rt);
+  const ds = Math.min(jugDs(tilt, jug), JUG.h + .5), tw = ds / JUG.h, Zm = base[2] + d[2] * (JUG.Rb + (JUG.Rt - JUG.Rb) * tw) + a[2] * ds, P = [];
+  for (let i = 0; i < 32; i++) {
+    const al = i / 32 * TAU, cphi = Math.cos(al), den = a[2] * JUG.h + cphi * d[2] * (JUG.Rt - JUG.Rb); if (Math.abs(den) < 1e-3) continue;
+    let t = (Zm - base[2] - cphi * d[2] * JUG.Rb) / den; if (t < 0) continue; if (t > 1) t = 1;
+    P.push(pt(base, al, JUG.Rb + (JUG.Rt - JUG.Rb) * t, t * JUG.h));
   }
-  // the surface along the cup's centre line, taken from the pattern itself: crema where it is brown, foam where it is white
-  const th = Math.max(2, .32 * s), col = ND >> 1;
-  for (let i = 0; i < 48; i++) {
-    const xa = -CUPR + (i / 48) * 2 * CUPR, yy = .5 - (xa + CUPR / 48) / UNIT, row = clamp(Math.round(yy * ND), 0, ND - 1), d = D[row * ND + col];
-    c.fillStyle = d > .5 ? '#f8efe0' : liquidCSS(.85); c.fillRect(X(xa), Z(zs), (2 * CUPR / 48) * s + 1, d > .5 ? th : th * .45);
+  if (P.length > 2 && jug > 1) {
+    g = c.createLinearGradient(0, ry - Rt, 0, ry + Rt); g.addColorStop(0, '#fffaf0'); g.addColorStop(1, '#e6dcc8'); c.fillStyle = g;
+    c.beginPath(); P.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1])); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(120,100,70,.35)'; c.lineWidth = 1; c.stroke();
   }
   c.restore();
-  c.strokeStyle = '#e6dfd2'; c.lineWidth = Math.max(3, .5 * s); bowl(); c.stroke();
-  // jug pose
-  const tr = clamp(tilt, 0, 100) * Math.PI / 180, held = mode === 'tilt' && state !== 'demo' && state !== 'idle';
-  const xs = (.5 - py) * UNIT - (held ? 0 : 1.3 * JUG.L * Math.max(0, .82 - Math.sin(tr))), zj = pz + (held ? 0 : JUG.L * Math.max(0, Math.cos(tr) - .574));
-  if (pouring) {                                                // falling stream: thins as it speeds up
-    const r0 = Math.min(.55, Math.sqrt(ST.Q / (Math.PI * ST.v0)));
-    c.strokeStyle = '#fbf6ea';
-    for (let i = 0; i < 10; i++) {
-      const a = i / 10, b = (i + 1) / 10, f = t => .22 * t + .78 * t * t;
-      c.lineWidth = Math.max(1.2, 2 * lerp(r0, ST.r, b) * s);
-      c.beginPath(); c.moveTo(X(lerp(xs, xl, a)), Z(zj - (zj - zs) * f(a))); c.lineTo(X(lerp(xs, xl, b)), Z(zj - (zj - zs) * f(b))); c.stroke();
-    }
-  }
-  c.save(); c.translate(X(xs), Z(zj)); c.rotate(tr);
-  const jw = JUG.w * s, jh = JUG.h * s;
-  c.save(); c.beginPath(); c.rect(-jw, 0, jw, jh); c.clip();
-  const ds = Math.min(jugDs(tilt, jug), JUG.h + .25), pyl = (JUG.h - ds) * s;
-  c.rotate(-tr); c.fillStyle = jug > 4 ? '#f6eedf' : 'rgba(246,238,223,.25)'; c.fillRect(-4 * jw, pyl * Math.cos(tr), 8 * jw, 4 * jh); c.restore();
-  c.strokeStyle = '#c6d1d4'; c.lineWidth = Math.max(2, .26 * s);
-  c.beginPath(); c.moveTo(-jw, -.1 * s); c.lineTo(-jw, jh); c.lineTo(0, jh); c.lineTo(0, 0); c.lineTo(.75 * s, -.35 * s); c.stroke();
-  c.beginPath(); c.ellipse(-jw, jh * .48, 1.5 * s, 2.3 * s, 0, Math.PI * .5, Math.PI * 1.5); c.stroke();
-  c.restore();
+  c.strokeStyle = '#f2f6f7'; c.lineWidth = .13 * s; ell(c, rx, ry, Rt * .97, Rt * .97 * Math.abs(k)); c.stroke();
+  if (ST.Q > 0) { c.fillStyle = '#fbf5e8'; c.beginPath(); c.moveTo(rx - .5 * s, ry + (Rt * k) * .8); c.lineTo(tp[0] - .3 * s, tp[1]); c.lineTo(tp[0] + .3 * s, tp[1]); c.lineTo(rx + .5 * s, ry + (Rt * k) * .8); c.closePath(); c.fill(); }
+  return tp;
+}
+
+function drawScene(c, o) {
+  c.clearRect(0, 0, VW, VH);
+  drawCup(c, o);
+  if (o.served || !o.live) return;
+  // plumb line from the spout to the surface, so height reads at a glance
+  const tx = PX(tip.x), ty = PY(tip.y, tip.z), sy = PY(tip.y, SF.zs);
+  drawJug(c);
+  if (ST.Q <= 0) { c.strokeStyle = 'rgba(255,179,71,.8)'; c.setLineDash([3, 4]); c.lineWidth = 1.5; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx, sy); c.stroke(); c.setLineDash([]); }
+  drawStream(c);
+  c.fillStyle = '#ffb347'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 1; ell(c, tx, ty + .05 * VU.s, 3.2, 3.2); c.fill(); c.stroke();
+  c.font = '500 11px ' + getComputedStyle(document.body).getPropertyValue('--mono'); c.textBaseline = 'middle';
+  const lab = ST.fall.toFixed(1) + ' cm', lx0 = tx + 10, ly0 = (ty + sy) / 2, wd = c.measureText(lab).width + 10;
+  c.fillStyle = 'rgba(6,22,26,.72)'; c.beginPath(); c.roundRect ? c.roundRect(lx0, ly0 - 9, wd, 18, 4) : c.rect(lx0, ly0 - 9, wd, 18); c.fill();
+  c.fillStyle = ST.Q > 0 ? (ST.w >= .5 ? '#f6eedf' : '#e8a763') : '#ffb347'; c.fillText(lab, lx0 + 5, ly0 + .5);
 }
 
 function layout() {
-  const w = $('#cupwrap'), r = w.getBoundingClientRect();
-  S = Math.max(140, Math.floor(Math.min(r.width, r.height)));
-  dpr = Math.min(2, window.devicePixelRatio || 1);
-  cup.width = cup.height = Math.round(S * dpr); cup.style.width = cup.style.height = S + 'px';
-  const q = $('#sidewrap').getBoundingClientRect(); SW = Math.max(120, Math.floor(q.width)); SH = Math.max(80, Math.floor(q.height));
-  side.width = Math.round(SW * dpr); side.height = Math.round(SH * dpr);
+  const st = $('#stage'), w = st.clientWidth, h = st.clientHeight; if (!w || !h) return;
+  dpr = Math.min(2.5, window.devicePixelRatio || 1); VW = w; VH = h;
+  scene.width = Math.round(w * dpr); scene.height = Math.round(h * dpr); scene.style.width = w + 'px'; scene.style.height = h + 'px';
   dirty = true;
 }
-
-/* ───────────── UI ───────────── */
-const gTilt = $('#gTilt'), gZ = $('#gZ');
-let lastHud = '';
-function hud() {
-  const key = [tilt.toFixed(0), pz.toFixed(1), ST.Q.toFixed(0), Math.round(fillNow() * 100), Math.round(jug), mode, state, ST.Q > 0 ? (ST.w >= .5 ? 1 : 0) : 2].join();
-  if (key === lastHud) return; lastHud = key;
-  $('#sTilt').textContent = Math.round(tilt) + '°'; $('#sZ').textContent = pz.toFixed(1) + ' cm'; $('#sQ').textContent = Math.round(ST.Q) + ' ml/s';
-  const fo = $('#foam'); fo.className = ST.Q > 0 ? (ST.w >= .5 ? 'floats' : 'sinks') : ''; fo.textContent = ST.Q > 0 ? (ST.w >= .5 ? 'Foam floats' : 'Milk dives under') : 'No flow';
-  $('#rCup').textContent = Math.round(fillNow() * 100) + '%'; $('#rJug').textContent = Math.round(jug) + ' ml';
-  gTilt.querySelector('.needle').style.bottom = (clamp(tilt, 0, 90) / 90 * 100) + '%'; gTilt.querySelector('.val').textContent = Math.round(tilt) + '°'; gTilt.setAttribute('aria-valuenow', Math.round(tilt));
-  gZ.querySelector('.needle').style.bottom = (clamp(pz, 0, 14) / 14 * 100) + '%'; gZ.querySelector('.val').textContent = pz.toFixed(0); gZ.setAttribute('aria-valuenow', pz.toFixed(1));
-  if (state === 'pouring') {
-    const f = fillNow(), ph = mode === 'tilt';
-    coach(ST.Q <= 0 && pourTime < .2 ? (ph ? 'Tip the top of the phone forward until the milk reaches the spout.' : 'Raise the tilt slider until the milk reaches the spout.')
-      : f < .5 ? (ST.w >= .5 ? 'Too close for the base. Lift the jug so the milk dives under the crema.' : 'Base: thin stream from up high, small circles to mix it in.')
-      : f < .88 && artT < .3 ? (ST.w < .5 ? 'Now drop the spout right down to the surface and tip harder.' : 'Foam is floating. Keep the flow up.')
-      : f < .88 ? (pattern === 'rosetta' ? 'Wiggle side to side and ease the jug back toward you.' : 'Hold steady and let the foam spread.')
-      : 'Lift, thin the stream, and push straight through to finish.');
-  }
+// frame the shot: push in on the cup as the jug comes down to it
+function frameView(dt) {
+  zoomZ += (clamp(tip.z, 0, 9) - zoomZ) * (1 - Math.exp(-dt / .5));
+  VU.s = Math.min(VW / (13.4 + .25 * zoomZ), VH / (17.5 + .6 * zoomZ)); VU.cx = VW * .47; VU.cy = VH - 8.9 * VU.s;
+  if (VU.cy < VH * .52) VU.cy = VH * .52;
 }
-function coach(html) { const el = $('#coach'); if (el.dataset.t !== html) { el.dataset.t = html; el.innerHTML = html; } }
-function setTag(t) { const el = $('#tag'); el.hidden = !t; el.textContent = t || ''; }
-function refreshUI() {
-  const go = $('#go');
-  $('#topview').classList.toggle('tilt', mode === 'tilt');
-  gTilt.classList.toggle('live', mode === 'touch'); gZ.classList.toggle('live', mode === 'touch');
-  if (state === 'idle' || state === 'demo') {
-    go.disabled = false; go.textContent = 'Start pour';
-    coach(mode === 'tilt' ? 'Your phone is the jug and its top edge is the spout. Hold it upright over the cup, then tip forward to pour and lower it to float foam. <em>Stand up, lock screen rotation.</em>'
-      : 'Left slider tips the jug, right slider sets its height, drag on the cup to aim. High and thin dives under; low and full floats foam. <em>Keys: arrows tilt, W and S height.</em>');
-  } else if (state === 'ready') { go.disabled = false; go.textContent = 'Cancel'; coach('Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.'); }
-  else if (state === 'pouring') { go.disabled = false; go.textContent = 'Finish'; setTag(''); }
-  else { go.disabled = true; go.textContent = 'Judging…'; if (state === 'settling') coach('Letting the surface settle.'); }
-  lastHud = ''; dirty = true; layout();
-}
-document.querySelectorAll('#patterns button').forEach(b => b.addEventListener('click', () => {
-  pattern = b.dataset.p; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  $('#sheet').hidden = true; startDemo();
-}));
-document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
-function setMode(m) {
-  mode = m; document.querySelectorAll('#modes button').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === m));
-  if (state === 'pouring' || state === 'ready') { state = 'idle'; newCup(); }
-  refreshUI();
-}
-$('#go').addEventListener('click', async () => {
-  if (state === 'pouring') return finish();
-  if (state === 'ready') { state = 'idle'; newCup(); return refreshUI(); }
-  if (state !== 'idle' && state !== 'demo') return;
-  $('#sheet').hidden = true;
-  if (mode === 'tilt') {
-    go.disabled = true;
-    const ok = await startMotion();
-    if (!ok) { state = 'idle'; setMode('touch'); coach('The motion sensors are not available here, so the phone cannot act as the jug. Touch controls still work. <em>On a phone, open the page at its own https address and allow motion access.</em>'); return; }
-    newCup(); state = 'ready'; uprightT = 0; touchTilt = 0; return refreshUI();
-  }
-  newCup(); touchTilt = 0; touchZ = 8; state = 'pouring'; refreshUI();
-});
-const go = $('#go');
-function beginPour() {
-  const o = rot(); mo.F0 = o.F.slice(); mo.tr = makeTracker(); backAway = 0; autoZ = 8; restT = 0;
-  rec.on = cfg.rec; rec.done = false; if (rec.on) { rec.rows = []; rec.t0 = performance.now(); cfg.rec = false; $('#cfgRec').checked = false; }
-  state = 'pouring'; refreshUI();
-}
-$('#again').addEventListener('click', () => { $('#sheet').hidden = true; state = 'idle'; newCup(); refreshUI(); $('#go').click(); });
-$('#look').addEventListener('click', () => { $('#sheet').hidden = true; state = 'idle'; setTag('Your pour'); refreshUI(); });
-
-/* sensor panel: live readings, direction flips, and a recorder for tuning */
-const sens = $('#sens');
-$('#sensBtn').addEventListener('click', async () => { sens.hidden = false; syncCfg(); if (!mo.on) await startMotion(); });
-$('#sensClose').addEventListener('click', () => { sens.hidden = true; });
-function syncCfg() {
-  $('#cfgScale').value = Math.round(cfg.scale * 100); $('#scaleVal').textContent = Math.round(cfg.scale * 100) + '%';
-  $('#cfgAuto').checked = cfg.auto; $('#cfgInvX').checked = cfg.invX; $('#cfgInvY').checked = cfg.invY; $('#cfgInvZ').checked = cfg.invZ; $('#cfgRec').checked = cfg.rec;
-  $('#copyLog').disabled = !rec.done;
-}
-$('#cfgScale').addEventListener('input', e => { cfg.scale = e.target.value / 100; $('#scaleVal').textContent = e.target.value + '%'; saveCfg(); });
-for (const [id, k] of [['cfgAuto', 'auto'], ['cfgInvX', 'invX'], ['cfgInvY', 'invY'], ['cfgInvZ', 'invZ'], ['cfgRec', 'rec']])
-  $('#' + id).addEventListener('change', e => { cfg[k] = e.target.checked; saveCfg(); });
-$('#copyLog').addEventListener('click', async () => {
-  const txt = JSON.stringify({ v: 2, ua: navigator.userAgent, sgn: mo.sgn, hz: Math.round(mo.hz), cfg, cols: 't_ms,alpha,beta,gamma,ax,ay,az,gx,gy,gz,gyro,tilt,z_mm,Q', rows: rec.rows });
-  try { await navigator.clipboard.writeText(txt); $('#sensNote').textContent = 'Copied ' + rec.rows.length + ' samples. Paste them into the chat with Claude.'; }
-  catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
-});
-let sensT = 0;
-function sensPanel(now) {
-  if (sens.hidden || now - sensT < 150) return; sensT = now;
-  const f = v => (v >= 0 ? '+' : '') + v.toFixed(2), tr = mo.tr, row = (a, b) => '<li><span>' + a + '</span><span>' + b + '</span></li>';
-  $('#sensRows').innerHTML = !mo.on || !mo.seen ? row('Sensors', mo.on ? 'no data yet' : 'not started')
-    : row('Jug tilt', Math.round(readTilt()) + '°') + row('Height (tracked)', tr ? (tr.z * 100).toFixed(1) + ' cm' + (tr.stroke ? ' · moving' : '') : 'starts with the pour')
-    + row('Side / forward', tr ? (tr.hp[0] * 100).toFixed(1) + ' / ' + (tr.hp[1] * 100).toFixed(1) + ' cm' : '–')
-    + row('Accel side, fwd, up', f(mo.acc[0]) + ' ' + f(mo.acc[1]) + ' ' + f(mo.acc[2])) + row('Sign convention', mo.sgn < 0 ? 'inverted (iOS style)' : 'standard') + row('Sample rate', Math.round(mo.hz) + ' Hz');
-  $('#copyLog').disabled = !rec.done;
+function drawServed(cv) {
+  const c = cv.getContext('2d'), keep = [VU.s, VU.cx, VU.cy, VW, VH];
+  VW = cv.width; VH = cv.height; VU.s = cv.width / 9.8; VU.cx = cv.width * .46; VU.cy = cv.height * .43;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, VW, VH); drawCup(c, { served: true });
+  [VU.s, VU.cx, VU.cy, VW, VH] = keep;
 }
 
 /* ───────────── input: touch / mouse ───────────── */
-const ptr = { x: .5, y: .6 };
+const ptr = { x: 0, y: -.4 };                 // where you are aiming on the surface, cm from the cup's centre
 let touchTilt = 0, touchZ = 8;
 function cupPoint(e) {
-  const r = cup.getBoundingClientRect(), g = geo(S), lift = e.pointerType === 'touch' ? 46 : 0;
-  let x = .5 + (e.clientX - r.left - g.cx) / g.sc, y = .5 + (e.clientY - r.top - lift - g.cy) / g.sc;
-  const d = Math.hypot(x - .5, y - .5), m = CR - .03; if (d > m) { x = .5 + (x - .5) * m / d; y = .5 + (y - .5) * m / d; }
+  const r = scene.getBoundingClientRect(), lift = e.pointerType === 'touch' ? 54 : 0;
+  let x = (e.clientX - r.left - VU.cx) / VU.s, y = ((VU.cy - (e.clientY - r.top - lift)) / VU.s - SF.zs * CE) / SE;
+  const d = Math.hypot(x, y), m = SF.a - .3; if (d > m) { x *= m / d; y *= m / d; }
   ptr.x = x; ptr.y = y; dirty = true;
 }
-cup.addEventListener('pointerdown', e => { cup.setPointerCapture(e.pointerId); cupPoint(e); });
-cup.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons || e.pressure > 0) cupPoint(e); });
-function slider(el, max, set) {
-  const at = e => { const r = el.getBoundingClientRect(); set(clamp((1 - (e.clientY - r.top) / r.height) * max, 0, max)); };
+scene.addEventListener('pointerdown', e => { if (mode !== 'touch') return; scene.setPointerCapture(e.pointerId); cupPoint(e); });
+scene.addEventListener('pointermove', e => { if (mode === 'touch' && (e.pointerType === 'mouse' || e.buttons || e.pressure > 0)) cupPoint(e); });
+function slider(el, lo, hi, set) {
+  const at = e => { const r = el.getBoundingClientRect(); set(clamp(lo + (1 - (e.clientY - r.top) / r.height) * (hi - lo), lo, hi)); };
   el.addEventListener('pointerdown', e => { if (mode !== 'touch') return; el.setPointerCapture(e.pointerId); at(e); });
   el.addEventListener('pointermove', e => { if (mode === 'touch' && (e.buttons || e.pointerType === 'touch')) at(e); });
 }
-slider(gTilt, 90, v => { touchTilt = v; }); slider(gZ, 14, v => { touchZ = v; });
-window.addEventListener('wheel', e => { if (mode !== 'touch') return; if (e.shiftKey) touchZ = clamp(touchZ - Math.sign(e.deltaY || e.deltaX) * .5, 0, 14); else touchTilt = clamp(touchTilt - Math.sign(e.deltaY) * 1.5, 0, 90); }, { passive: true });
+slider(gTilt, 0, 90, v => { touchTilt = v; }); slider(gZ, -1.5, 12, v => { touchZ = v; });
+window.addEventListener('wheel', e => { if (mode !== 'touch') return; if (e.shiftKey) touchZ = clamp(touchZ - Math.sign(e.deltaY || e.deltaX) * .5, -1.5, 12); else touchTilt = clamp(touchTilt - Math.sign(e.deltaY) * 1.5, 0, 90); }, { passive: true });
 window.addEventListener('keydown', e => {
   if (mode !== 'touch' || e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
   if (k === 'arrowup') touchTilt = clamp(touchTilt + 1.5, 0, 90); else if (k === 'arrowdown') touchTilt = clamp(touchTilt - 1.5, 0, 90);
-  else if (k === 'w') touchZ = clamp(touchZ + .5, 0, 14); else if (k === 's') touchZ = clamp(touchZ - .5, 0, 14); else return;
+  else if (k === 'w') touchZ = clamp(touchZ + .5, -1.5, 12); else if (k === 's') touchZ = clamp(touchZ - .5, -1.5, 12); else return;
   e.preventDefault();
 });
 
 /* ───────────── input: the phone as the jug ─────────────
-   Orientation (reliable): the angle of the phone's long axis from vertical is the jug's tilt; twisting and rocking the wrist swing the spout.
-   Position (estimated from the accelerometer): see the tracker below. It cannot see slow drifting moves, only deliberate ones. */
-// Phone-as-jug motion tracker. Input: linear acceleration in the user's frame (lat, fwd, up), m/s^2.
-// Sideways and forward motion is oscillatory (circles, wiggles, a push), so it is band-passed: quick strokes register, drift bleeds away.
-// Height has to hold, so it is integrated stroke by stroke: only while a deliberate vertical move is under way, with the bias learned at rest.
-function makeTracker(o) {
-  o = Object.assign({ tauH: .55, tauBH: 2.5, hi: .07, zOn: .16, zOff: .09, zHold: .2, tauLP: .045, tauBZ: .6, zMin: 0, zMax: .16, z0: .08, dead: .03 }, o || {});
-  return { o, hv: [0, 0], hp: [0, 0], hb: [0, 0], zb: 0, zlp: 0, zv: 0, z: o.z0, stroke: false, calm: 0, zpre: 0, wait: false, dir: 1 };
+   The top edge of the phone is the spout. Orientation is measured directly and does not drift: the angle of the long axis from
+   vertical is the jug's tilt, and because the spout sits a lever arm from the middle of the phone, tipping and twisting the wrist
+   carry it forward, down and sideways exactly as they would on a jug.
+   Where the phone is in space has to be worked out. Without a camera fix it comes from the accelerometer (below), which can follow
+   a deliberate move or a wiggle but not a slow drift. With a camera fix (cam), position is measured and simply used. */
+function makeAxis(o) { return { o, b: 0, lp: 0, v: 0, p: 0, on: false, calm: 0, T: 0, fix: 0, buf: new Float32Array(18), bi: 0 }; }
+// One axis, integrated move by move. A hand move starts and ends at rest, so: learn the sensor's bias while it is still, notice a move
+// as soon as acceleration appears (keeping the last 0.3 s so its beginning is not lost), integrate while it lasts, and when it stops
+// take out whatever speed is left over, because a hand at rest has none. That leftover is drift, and removing it corrects the distance.
+function strokeStep(A, a, dt) {
+  const o = A.o, N = A.buf.length;
+  A.lp += (a - A.b - A.lp) * (1 - Math.exp(-dt / o.lp));
+  const m = Math.abs(A.lp);
+  A.calm = m < o.off ? A.calm + dt : 0;
+  if (!A.on) {
+    A.buf[A.bi] = A.lp * dt; A.bi = (A.bi + 1) % N;
+    if (m > o.on) {
+      A.on = true; A.T = N * dt; let v = 0;
+      for (let i = 0; i < N; i++) { v += A.buf[(A.bi + i) % N]; A.p += v * dt; }
+      A.v = v;
+    } else A.b += (a - A.b) * (1 - Math.exp(-dt / o.tb));
+  } else {
+    A.v += A.lp * dt; A.p += A.v * dt; A.T += dt;
+    if (A.calm > o.hold || A.T > 1.8) { A.fix -= A.v * A.T / 2; A.v = 0; A.on = false; A.buf.fill(0); }
+  }
+  const f = A.fix * (1 - Math.exp(-dt / .08)); A.p += f; A.fix -= f;
+}
+const TAUX = .22;
+function makeTracker() {
+  return { hv: 0, hp: 0, hb: 0, ylp: 0,
+    up: makeAxis({ lp: .045, on: .16, off: .08, hold: .22, tb: .6 }) };
 }
 function trackStep(T, a, gyro, dt) {
-  const o = T.o;
-  for (let i = 0; i < 2; i++) {
-    T.hb[i] += (a[i] - T.hb[i]) * (1 - Math.exp(-dt / o.tauBH));
-    let ac = a[i] - T.hb[i]; if (Math.abs(ac) < o.dead) ac = 0;
-    const k = Math.exp(-dt / o.tauH);
-    T.hv[i] = (T.hv[i] + ac * dt) * k; T.hp[i] = Math.max(-o.hi, Math.min(o.hi, (T.hp[i] + T.hv[i] * dt) * k));
-  }
-  T.zlp += (a[2] - T.zb - T.zlp) * (1 - Math.exp(-dt / o.tauLP));
-  const m = Math.abs(T.zlp);
-  T.calm = m < o.zOff ? T.calm + dt : 0;
-  if (!T.stroke) {
-    T.zpre = (T.zpre + T.zlp * dt) * Math.exp(-dt / .3);            // the part of a move that happens before it crosses the threshold
-    if (T.wait) { if (T.calm > o.zHold) T.wait = false; }
-    else if (m > o.zOn) { T.stroke = true; T.zv = T.zpre; T.dir = Math.sign(T.zlp) || 1; }
-    else T.zb += (a[2] - T.zb) * (1 - Math.exp(-dt / o.tauBZ));
-  }
-  if (T.stroke) {
-    T.zv += T.zlp * dt;
-    // a rest-to-rest move ends when its speed returns to zero: stop there rather than rebound on an under-measured first half
-    if (T.zv * T.dir <= 0 || T.calm > o.zHold) { T.stroke = false; T.zv = 0; T.zpre = 0; T.wait = T.calm <= o.zHold; }
-    T.z += T.zv * dt;
-    if (T.z < o.zMin) { T.z = o.zMin; } if (T.z > o.zMax) { T.z = o.zMax; }
-  }
-  T.p = [T.hp[0], T.hp[1], T.z];
+  // sideways: only the quick part of the motion is taken from the accelerometer, because the phone's small error in knowing which way
+  // is down leaks gravity into this axis and would otherwise wander by centimetres
+  T.hb += (a[0] - T.hb) * (1 - Math.exp(-dt / 2.5));
+  const ac = a[0] - T.hb, k = Math.exp(-dt / TAUX);
+  T.hv = (T.hv + ac * dt) * k; T.hp = clamp((T.hp + T.hv * dt) * k, -.07, .07);
+  T.ylp += (spoutAxis(rot())[0] - T.ylp) * (1 - k);
+  // forward and back is not taken from the accelerometer at all: the same gravity leak swamps a slow push or retreat (see readInput)
+  strokeStep(T.up, a[2], dt);
 }
-const mo = { on: false, seen: 0, a: 0, b: 90, g: 0, sgn: 1, sgnAcc: 0, F0: [0, 1], tr: null, acc: [0, 0, 0], gyro: 0, hz: 60, t: 0 };
+const mo = { on: false, seen: 0, a: 0, b: 90, g: 0, sgn: 1, sgnAcc: 0, F0: [0, 1], raw0: [0, 0, 0], tr: null, acc: [0, 0, 0], gyro: 0, hz: 60 };
+const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, p: [0, 0, 0], p0: [0, 0, 0], age: 9 };
 const rec = { on: false, done: false, rows: [], t0: 0, n: 0 };
-let autoZ = 8;
+let autoZ = 8, eased = 0, strike = false;
 function rot() {
   const d = Math.PI / 180, ca = Math.cos(mo.a * d), sa = Math.sin(mo.a * d), cb = Math.cos(mo.b * d), sb = Math.sin(mo.b * d), cg = Math.cos(mo.g * d), sg = Math.sin(mo.g * d);
   const X = [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg], Y = [-sa * cb, ca * cb, sb], Zc = [ca * sg + sa * sb * cg, sa * sg - ca * sb * cg, cb * cg];
@@ -885,8 +840,11 @@ function rot() {
   return { X, Y, Zc, F: [fx / n, fy / n] };
 }
 const readTilt = () => { const o = rot(); return clamp(Math.atan2(o.Zc[2], o.Y[2]) * 180 / Math.PI, 0, 100); };
-function onOrient(e) { if (e.beta == null) return; mo.a = e.alpha || 0; mo.b = e.beta; mo.g = e.gamma || 0; mo.seen++; }
+// the phone's long axis (toward the spout) in the user's frame: right, away, up
+const spoutAxis = o => [(o.Y[0] * mo.F0[1] - o.Y[1] * mo.F0[0]) * (cfg.invX ? -1 : 1), o.Y[0] * mo.F0[0] + o.Y[1] * mo.F0[1], o.Y[2]];
+function onOrient(e) { if (e.beta == null || (replay && e.isTrusted)) return; mo.a = e.alpha || 0; mo.b = e.beta; mo.g = e.gamma || 0; mo.seen++; }
 function onMotion(e) {
+  if (replay && e.isTrusted) return;
   const a = e.acceleration, gI = e.accelerationIncludingGravity, o = rot(), up = [o.X[2], o.Y[2], o.Zc[2]];
   let ax, ay, az;
   if (a && a.x != null) {
@@ -901,69 +859,307 @@ function onMotion(e) {
   mo.hz += (1 / dt - mo.hz) * .05;
   const rr = e.rotationRate; mo.gyro = rr && rr.alpha != null ? Math.hypot(rr.alpha, rr.beta, rr.gamma) : 0;
   const wE = o.X[0] * ax + o.Y[0] * ay + o.Zc[0] * az, wN = o.X[1] * ax + o.Y[1] * ay + o.Zc[1] * az, wU = up[0] * ax + up[1] * ay + up[2] * az;
-  const k = dt / 4; let f0x = mo.F0[0] + (o.F[0] - mo.F0[0]) * k, f0y = mo.F0[1] + (o.F[1] - mo.F0[1]) * k; const n = Math.hypot(f0x, f0y) || 1; mo.F0 = [f0x / n, f0y / n];
+  const k = dt / 20; let f0x = mo.F0[0] + (o.F[0] - mo.F0[0]) * k, f0y = mo.F0[1] + (o.F[1] - mo.F0[1]) * k; const n = Math.hypot(f0x, f0y) || 1; mo.F0 = [f0x / n, f0y / n];
   const lat = (wE * mo.F0[1] - wN * mo.F0[0]) * (cfg.invX ? -1 : 1), fwd = (wE * mo.F0[0] + wN * mo.F0[1]) * (cfg.invY ? -1 : 1), upA = wU * (cfg.invZ ? -1 : 1);
   mo.acc = [lat, fwd, upA];
   if (mo.tr && state === 'pouring') trackStep(mo.tr, [lat * cfg.scale, fwd * cfg.scale, upA * cfg.scale], mo.gyro, dt);
   if (rec.on && (rec.n++ & 1) && rec.rows.length < 900) {
     const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
     rec.rows.push([Math.round(performance.now() - rec.t0), r1(mo.a), r1(mo.b), r1(mo.g), r2(a && a.x != null ? a.x : 0), r2(a && a.x != null ? a.y : 0), r2(a && a.x != null ? a.z : 0),
-      r2(gI ? gI.x : 0), r2(gI ? gI.y : 0), r2(gI ? gI.z : 0), Math.round(mo.gyro), Math.round(tilt), Math.round(pz * 10), Math.round(ST.Q)]);
+      r2(gI ? gI.x : 0), r2(gI ? gI.y : 0), r2(gI ? gI.z : 0), Math.round(mo.gyro), Math.round(tilt), Math.round(tip.x * 10), Math.round(tip.y * 10), Math.round(tip.z * 10), Math.round(ST.Q)]);
   }
 }
+function listen() { if (!mo.on) { window.addEventListener('deviceorientation', onOrient); window.addEventListener('devicemotion', onMotion); mo.on = true; } }
 async function startMotion() {
-  try {
-    for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent])
-      if (E && typeof E.requestPermission === 'function' && await E.requestPermission() !== 'granted') return false;
-  } catch (e) { return false; }
-  if (!mo.on) { window.addEventListener('deviceorientation', onOrient); window.addEventListener('devicemotion', onMotion); mo.on = true; }
+  // ask where the browser has a permission prompt; whatever it answers, the test that counts is whether readings then arrive
+  for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent])
+    try { if (E && typeof E.requestPermission === 'function') await E.requestPermission(); } catch (e) {}
+  listen();
   const before = mo.seen;
   await new Promise(r => setTimeout(r, 700));
   return mo.seen > before;
 }
+// the first drop over the lip fixes where the cup is: wherever you are holding the jug at that moment is 8 cm above its centre
+function rawSpout(o) {
+  const tr = mo.tr, Yu = spoutAxis(o);
+  // sideways: the lever arm from the middle of the phone to its top edge, plus the middle's own travel. Quick travel (a wiggle) comes
+  // from the accelerometer; slow travel cannot, so it is taken from the swing of the phone about the hand that holds its lower end.
+  return [tr.hp * 100 + JUG.L * (Yu[0] + tr.ylp), JUG.L * Yu[1], tr.up.p * 100 + JUG.L * Yu[2]];
+}
+function onFirstFlow() {
+  if (mode !== 'tilt' || !mo.tr) return;
+  mo.raw0 = rawSpout(rot()); off.x = off.y = off.z = 0; eased = 0; strike = false; autoZ = HOME.z; cam.p0 = cam.p.slice();
+}
 function readInput(dt) {
-  if (mode !== 'tilt') { tilt = touchTilt; pz = touchZ; px = ptr.x; py = ptr.y; return; }
+  if (mode !== 'tilt') {
+    tilt = touchTilt; tip.x = ptr.x; tip.y = ptr.y + ST.thr; tip.z = Math.max(tipFloor(), touchZ); return;
+  }
   const o = rot(), tr = mo.tr; tilt = readTilt();
-  if (state !== 'pouring' || !tr) { pz = 8 + JUG.L * (o.Y[2] - .574); px = .5; py = .6; return; }
-  // the spout sits at the top edge, a lever arm from the phone's centre: tipping carries it forward and down, twisting swings it sideways
-  const R0 = [mo.F0[1], -mo.F0[0]];
-  const xcm = tr.hp[0] * 100 + JUG.L * (o.Y[0] * R0[0] + o.Y[1] * R0[1]) * (cfg.invX ? -1 : 1) - 4 * o.X[2];
-  // sensors cannot see the slow retreat of a rosetta, so the jug eases back on its own while foam is floating and you are wiggling
-  if (pattern === 'rosetta' && ST.fa > .3 && backAway < 2.8) backAway += 1.0 * dt;
-  const fcm = tr.hp[1] * 100 + JUG.L * (o.Y[0] * mo.F0[0] + o.Y[1] * mo.F0[1] - .82) - backAway;
-  if (cfg.auto) { const t = fillNow() < .5 ? 7 : artT > .5 && ST.Q < 9 ? 5 : .3; autoZ += (t - autoZ) * (1 - Math.exp(-dt / .2)); pz = autoZ; }
-  else pz = clamp(tr.z * 100 + JUG.L * (o.Y[2] - .574), 0, 14);
-  let x = .5 + xcm / UNIT, y = (pattern === 'rosetta' ? .5 : .62) - fcm / UNIT;
-  const d = Math.hypot(x - .5, y - .5), m = CR - .03; if (d > m) { x = .5 + (x - .5) * m / d; y = .5 + (y - .5) * m / d; }
-  px = x; py = y;
+  if (state !== 'pouring' || !tr || !flowed) { tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; return; }
+  let dx, dy, dz;
+  cam.age += dt;
+  if (cam.on && cam.ok && cam.age < .4) { dx = cam.p[0] - cam.p0[0]; dy = cam.p[1] - cam.p0[1]; dz = cam.p[2] - cam.p0[2]; }
+  else {
+    const r = rawSpout(o); dx = r[0] - mo.raw0[0]; dy = r[1] - mo.raw0[1]; dz = r[2] - mo.raw0[2];
+    // Motion sensors cannot measure the arm sliding forward or back, so in this mode the app does that part of the travel:
+    // it eases the jug back while a rosetta is being laid, and carries it forward through the pattern once you lift to finish.
+    if (cfg.ease) {
+      if (!strike && ST.fa > .3) { if (pattern === 'rosetta') { if (eased > -2.8) eased -= 1.0 * dt; } else if (eased > -1.7) eased -= 2.5 * dt; }
+      if (artT > 1 && ST.Q > 0 && ST.fall > 2.2) strike = true;
+      if (strike && tip.y - ST.thr > -.66 * SF.a) eased += 7 * dt;
+    }
+    dy += eased;
+  }
+  if (cfg.auto) { const t = fillNow() < .5 ? 7 : artT > .5 && ST.Q < 9 ? 4 : -1.5; autoZ += (t - autoZ) * (1 - Math.exp(-dt / .2)); dz = autoZ - HOME.z - off.z; }
+  // like a cursor at the edge of a screen: push past a limit and the limit moves with you, so coming back responds at once
+  let x = HOME.x + dx + off.x, y = HOME.y - dy + off.y, z = HOME.z + dz + off.z;
+  const bx = CUP.Rr + .5; if (x < -bx) { off.x += -bx - x; x = -bx; } else if (x > bx) { off.x += bx - x; x = bx; }
+  if (y < -CUP.Rr) { off.y += -CUP.Rr - y; y = -CUP.Rr; } else if (y > CUP.Rr + 3.5) { off.y += CUP.Rr + 3.5 - y; y = CUP.Rr + 3.5; }
+  tip.x = x; tip.y = y;
+  const zf = tipFloor(); if (z < zf) { off.z += zf - z; z = zf; } else if (z > 13) { off.z += 13 - z; z = 13; }
+  tip.z = z;
+}
+
+/* ───────────── a simulated phone, moved like a hand moves one ─────────────
+   Used for "Watch Claude pour" and for testing. It does not touch the jug, the milk or the cup. It holds a rigid phone in space,
+   moves its top edge (the spout) through a list of hand movements, works out what that phone's motion sensors would read
+   (orientation, acceleration with and without gravity, with sensor noise, bias, attitude error and hand tremor), and delivers those
+   readings as ordinary deviceorientation / devicemotion events. The app then has to track them exactly as it would a real phone.
+   A movement is { d: seconds, x, y, z: where to bring the spout, in cm (right, away from you, up) from where the phone started,
+   tilt: degrees from upright, wig: [amplitude cm, Hz] side-to-side wiggle, circ: [radius cm, Hz] }. Moves are minimum-jerk, as arms move. */
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeVPhone(cmds, opt) {
+  opt = Object.assign({ seed: 1, heading: 35, ios: false, noise: 1, dom: true, wrist: .8 }, opt || {});
+  const rnd = mulberry(opt.seed), gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return (u - 3) * 1.414; };
+  const segs = []; let cur = { x: 0, y: 0, z: 0, tilt: 0, yaw: 0, roll: 0, wig: [0, 3], circ: [0, 1] }, T = 0;
+  for (const c of cmds) { const nx = Object.assign({}, cur, c); segs.push({ t0: T, d: c.d, a: cur, b: nx }); cur = nx; T += c.d; }
+  const mj = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (10 - 15 * u + 6 * u * u);
+  // hand tremor (8-12 Hz) and slow postural sway, per axis; bias and attitude error of the sensors
+  const N = opt.noise, trem = [], sway = [];
+  for (let i = 0; i < 3; i++) { trem.push([0, 1, 2].map(j => ({ w: TAU * (8 + 4 * rnd()), ph: TAU * rnd(), A: N * .05 * (.6 + .8 * rnd()) }))); sway.push([0, 1].map(j => ({ w: TAU * (.25 + .5 * rnd()), ph: TAU * rnd(), A: N * .12 * (.5 + rnd()) }))); }
+  const bias = [0, 1, 2].map(() => N * .06 * (2 * rnd() - 1)), att = [0, 0];
+  const hd = opt.heading * Math.PI / 180, F = [-Math.sin(hd), Math.cos(hd)], R0 = [Math.cos(hd), Math.sin(hd)], D2R = Math.PI / 180;
+  let t = 0, ph = 0, cph = 0, seg = 0;
+  function at(tt, dph, dcph) {
+    let i = seg; while (i < segs.length - 1 && tt >= segs[i].t0 + segs[i].d) i++; while (i > 0 && tt < segs[i].t0) i--;
+    const S = segs[i], u = mj((tt - S.t0) / S.d), L = (k) => S.a[k] + (S.b[k] - S.a[k]) * u, r = clamp((tt - S.t0) / .3, 0, 1);
+    const wa = S.a.wig[0] + (S.b.wig[0] - S.a.wig[0]) * r, ca = S.a.circ[0] + (S.b.circ[0] - S.a.circ[0]) * r;
+    const p = [L('x') + wa * Math.sin(ph + dph) + ca * Math.cos(cph + dcph), L('y') + ca * Math.sin(cph + dcph), L('z')];
+    for (let a = 0; a < 3; a++) {
+      for (const q of trem[a]) p[a] += q.A * 100 / (q.w * q.w) * Math.sin(q.w * tt + q.ph);      // A is an acceleration amplitude, m/s^2
+      for (const q of sway[a]) p[a] += q.A * Math.sin(q.w * tt + q.ph);
+    }
+    // a hand moves the spout sideways mostly by swinging the jug about the wrist, not by sliding the whole forearm: opt.wrist is that share
+    const tl = L('tilt'), sw = -Math.asin(clamp(opt.wrist * p[0] / (2 * JUG.L * Math.max(.35, Math.sin(tl * Math.PI / 180))), -.6, .6)) * 180 / Math.PI;
+    return { p, tilt: tl, yaw: L('yaw') + sw, roll: L('roll'), hz: S.b.wig[1], chz: S.b.circ[1] };
+  }
+  function axes(q) {
+    const a = (opt.heading + q.yaw) * D2R, b = (90 - q.tilt) * D2R, g = q.roll * D2R;
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+    return { X: [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg], Y: [-sa * cb, ca * cb, sb], Z: [ca * sg + sa * sb * cg, sa * sg - ca * sb * cg, cb * cg] };
+  }
+  // centre of the phone in the world (m): the spout is at the top edge, JUG.L from the middle
+  function centre(q, A) { return [0, 1, 2].map(i => ((i < 2 ? R0[i] * q.p[0] + F[i] * q.p[1] : q.p[2]) - JUG.L * A.Y[i]) / 100); }
+  function emit(type, init) {
+    if (opt.dom) { try { const E = type === 'devicemotion' ? DeviceMotionEvent : DeviceOrientationEvent, ev = new E(type, init); if (type === 'devicemotion' ? ev.acceleration && ev.acceleration.x === init.acceleration.x : ev.beta === init.beta) { window.dispatchEvent(ev); return; } } catch (e) {} opt.dom = false; }
+    (type === 'devicemotion' ? onMotion : onOrient)(init);
+  }
+  const me = { T, opt, truth: null, get t() { return t; }, get done() { return t >= T; },
+    step(dt) {
+      const q = at(t, 0, 0), w = TAU * q.hz * dt, cw = TAU * q.chz * dt;
+      const q0 = at(t - dt, -w, -cw), q1 = at(t + dt, w, cw), A = axes(q), c0 = centre(q0, axes(q0)), c = centre(q, A), c1 = centre(q1, axes(q1));
+      ph += w; cph += cw;
+      const aw = [0, 1, 2].map(i => (c1[i] - 2 * c[i] + c0[i]) / (dt * dt));
+      for (let i = 0; i < 2; i++) att[i] += -att[i] * dt / 4 + N * .007 * Math.sqrt(2 * dt / 4) * gauss();       // the phone's own idea of "down" wanders by a fraction of a degree
+      const lin = [aw[0] + 9.81 * att[0], aw[1] + 9.81 * att[1], aw[2]], gr = [aw[0], aw[1], aw[2] + 9.81];
+      const dev = v => [A.X, A.Y, A.Z].map((ax, i) => ax[0] * v[0] + ax[1] * v[1] + ax[2] * v[2]);
+      const sg = opt.ios ? -1 : 1, n = () => N * .02 * gauss();
+      const a = dev(lin).map(v => sg * (v + n())), g = dev(gr).map((v, i) => sg * (v + bias[i] + n()));
+      const o = { alpha: ((opt.heading + q.yaw) % 360 + 360) % 360, beta: 90 - q.tilt + att[1] * 57.3 + N * .05 * gauss(), gamma: q.roll + att[0] * 57.3 + N * .05 * gauss() };
+      emit('deviceorientation', o);
+      emit('devicemotion', { acceleration: { x: a[0], y: a[1], z: a[2] }, accelerationIncludingGravity: { x: g[0], y: g[1], z: g[2] },
+        rotationRate: { alpha: (q1.yaw - q0.yaw) / (2 * dt), beta: -(q1.tilt - q0.tilt) / (2 * dt), gamma: (q1.roll - q0.roll) / (2 * dt) }, interval: dt * 1000 });
+      me.truth = { t, x: q.p[0], y: q.p[1], z: q.p[2], tilt: q.tilt };
+      t += dt;
+    } };
+  return me;
+}
+
+/* Claude's pours: the hand movements Claude chose, one attempt at a time, by looking at the screen after each attempt and adjusting.
+   Each line is one movement of the hand holding the phone: d seconds, tilt in degrees, x / y / z in cm from where the phone started
+   (right, away, up), wig = side-to-side wiggle [cm, Hz], circ = circling [cm, Hz]. They are replayed through the simulated phone in
+   vphone.js, so the app only ever sees motion-sensor readings, never these numbers. */
+const POURS = {
+  heart: { opt: { seed: 1 }, cmds: [
+    {d: 1.0},
+    {d: 0.9, tilt: 55},
+    {d: 5.0, tilt: 61.5, circ: [1.0, 1.0]},
+    {d: 0.5, z: -9.5, tilt: 66, circ: [0, 1.0]},
+    {d: 1.8, tilt: 72.5, z: -9.0},
+    {d: 1.5, tilt: 78, z: -8.6},
+    {d: 0.35, z: -4.8, tilt: 76},
+    {d: 0.4, tilt: 74, y: 3},
+    {d: 0.3, tilt: 30, z: -3},
+    {d: 0.8, tilt: 0} ] },
+  rosetta: { opt: { seed: 1 }, cmds: [
+    {d: 1.0},
+    {d: 0.9, tilt: 55},
+    {d: 5.0, tilt: 61.5, circ: [1.0, 1.0]},
+    {d: 0.5, z: -9.5, tilt: 66, circ: [0, 1.0]},
+    {d: 1.6, tilt: 71.5, z: -9.0, wig: [1.1, 2.6]},
+    {d: 1.9, tilt: 78, z: -8.6, wig: [0.9, 2.6]},
+    {d: 0.35, z: -4.8, tilt: 74, x: -0.4, wig: [0, 2.6]},
+    {d: 0.45, tilt: 72, y: 3},
+    {d: 0.3, tilt: 30, z: -3},
+    {d: 0.8, tilt: 0} ] }
+};
+
+/* ───────────── score sheet ───────────── */
+let lastScore = null;
+function hashD() { let h = 2166136261; for (let i = 0; i < D.length; i++) { h ^= Math.round(D[i] * 255); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
+function showScore() {
+  state = 'scored';
+  const r = scorePour(pattern), name = { heart: 'Heart', rosetta: 'Rosetta', free: 'Free pour' }[pattern];
+  lastScore = r; r.hash = hashD();
+  if (replay) { const who = replay.label || 'Replay'; replay = null; mode = modeBefore; state = 'idle'; setTag(who + ' · ' + r.total + '/100'); viewOnly = true; refreshUI(); return; }
+  const prev = best[pattern] || 0, isBest = r.total > prev;
+  if (isBest) { best[pattern] = r.total; try { localStorage.setItem('drypour.best3', JSON.stringify(best)); } catch (e) {} }
+  $('#sheetTitle').textContent = 'Score sheet · ' + name;
+  $('#total').firstChild.nodeValue = r.total;
+  $('#verdict').textContent = r.total >= 90 ? 'Throwdown ready.' : r.total >= 75 ? 'Café quality.' : r.total >= 55 ? 'Recognisable. Keep going.' : r.total >= 30 ? 'Abstract.' : 'That one is a flat white.';
+  $('#rows').innerHTML = r.rows.map(x => `<li><span>${x[0]}</span><span>${x[1]}<i> / ${x[2]}</i></span></li>`).join('');
+  $('#note').textContent = (isBest ? 'New personal best. ' : 'Personal best ' + prev + '. ') + 'Poured ' + Math.round(vol - ESP_ML) + ' ml in ' + pourTime.toFixed(1) + ' s.';
+  drawServed($('#served'));
+  $('#sheet').hidden = false; refreshUI();
+}
+
+/* ───────────── HUD and controls ───────────── */
+const go = $('#go');
+let lastHud = '', viewOnly = false, modeBefore = 'touch';
+function hud() {
+  const key = [tilt.toFixed(0), ST.fall.toFixed(1), ST.Q.toFixed(0), Math.round(fillNow() * 100), Math.round(jug), mode, state, ST.Q > 0 ? (ST.w >= .5 ? 1 : 0) : 2, cam.on && cam.ok ? 1 : 0, !!replay].join();
+  if (key === lastHud) return; lastHud = key;
+  $('#sTilt').textContent = Math.round(tilt) + '°'; $('#sZ').textContent = ST.fall.toFixed(1) + ' cm'; $('#sQ').textContent = Math.round(ST.Q) + ' ml/s';
+  const fo = $('#foam'); fo.className = 'chip' + (ST.Q > 0 ? (ST.w >= .5 ? ' floats' : ' sinks') : ''); fo.textContent = ST.Q > 0 ? (ST.w >= .5 ? 'Foam floats' : 'Milk dives under') : 'No flow';
+  $('#rCup').textContent = Math.round(fillNow() * 100) + '%'; $('#rJug').textContent = Math.round(jug) + ' ml';
+  $('#track').textContent = replay ? 'Simulated phone' : mode !== 'tilt' ? 'Touch' : cam.on && cam.ok ? 'Camera + motion' : 'Motion sensors';
+  gTilt.querySelector('.needle').style.bottom = (clamp(touchTilt, 0, 90) / 90 * 100) + '%'; gTilt.querySelector('.val').textContent = Math.round(touchTilt) + '°'; gTilt.setAttribute('aria-valuenow', Math.round(touchTilt));
+  gZ.querySelector('.needle').style.bottom = (clamp((touchZ + 1.5) / 13.5, 0, 1) * 100) + '%'; gZ.querySelector('.val').textContent = ST.fall.toFixed(0); gZ.setAttribute('aria-valuenow', touchZ.toFixed(1));
+  if (state === 'pouring' && !replay) {
+    const f = fillNow(), ph = mode === 'tilt';
+    coach(ST.Q <= 0 && pourTime < .2 ? (ph ? 'Tip the top of the phone forward until the milk reaches the spout.' : 'Raise the tilt slider until the milk reaches the spout.')
+      : f < .5 ? (ST.w >= .5 ? 'Too close for the base. Lift the jug so the milk dives under the crema.' : 'Base: thin stream from up high, small circles to mix it in.')
+      : f < .88 && artT < .3 ? (ST.w < .5 ? 'Now bring the spout right down to the surface and tip harder.' : 'Foam is floating. Keep the flow up.')
+      : f < .88 ? (pattern === 'rosetta' ? (ph && cfg.ease ? 'Wiggle side to side. The jug eases back on its own.' : 'Wiggle side to side and ease the jug back toward you.') : 'Hold steady and let the foam spread.')
+      : ph && cfg.ease ? 'Lift to thin the stream; it is carried through the pattern. Tip back upright to stop.' : 'Lift, thin the stream, and push straight through to finish.');
+  }
+}
+function coach(html) { const el = $('#coach'); if (el.dataset.t !== html) { el.dataset.t = html; el.innerHTML = html; } }
+function setTag(t) { const el = $('#tag'); el.hidden = !t; el.textContent = t || ''; }
+function refreshUI() {
+  document.body.classList.toggle('phone', mode === 'tilt' || !!replay);
+  document.body.classList.toggle('view', viewOnly);
+  $('#watch').hidden = !(state === 'idle') || pattern === 'free';
+  if (replay) { go.disabled = false; go.textContent = 'Stop'; coach('Claude is pouring this one by moving a simulated phone. The jug you see is only what the app worked out from that phone\'s motion sensors.'); }
+  else if (state === 'idle') {
+    go.disabled = false; go.textContent = 'Start pour';
+    coach(mode === 'tilt' ? 'Your phone is the jug and its top edge is the spout. Stand, hold it upright, tip the top forward to pour. Lower it in one clear move to bring the jug down; swing the top left and right to aim; wiggle for layers. <em>Lock screen rotation.</em>'
+      : 'Drag on the cup to aim. Left slider tips the jug, right slider sets its height. High and thin dives under; low and full floats foam. <em>Keys: arrows tilt, W and S height.</em>');
+  } else if (state === 'ready') { go.disabled = false; go.textContent = 'Cancel'; coach('Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.'); }
+  else if (state === 'pouring') { go.disabled = false; go.textContent = 'Finish'; setTag(''); }
+  else { go.disabled = true; go.textContent = 'Judging…'; if (state === 'settling') coach('Letting the surface settle.'); }
+  lastHud = ''; dirty = true; layout();
+}
+document.querySelectorAll('#patterns button').forEach(b => b.addEventListener('click', () => {
+  pattern = b.dataset.p; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('#sheet').hidden = true; stopAll(); refreshUI();
+}));
+document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
+function stopAll() { if (replay) { replay = null; mode = modeBefore; } state = 'idle'; viewOnly = false; setTag(''); newCup(); }
+function setMode(m) {
+  stopAll(); mode = m; document.querySelectorAll('#modes button').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === m));
+  refreshUI();
+}
+go.addEventListener('click', async () => {
+  if (replay) { stopAll(); return refreshUI(); }
+  if (state === 'pouring') return finish();
+  if (state === 'ready') { stopAll(); return refreshUI(); }
+  if (state !== 'idle') return;
+  $('#sheet').hidden = true; viewOnly = false; setTag('');
+  if (mode === 'tilt') {
+    go.disabled = true;
+    const ok = await startMotion();
+    if (!ok) { setMode('touch'); coach('The motion sensors are not available here, so the phone cannot act as the jug. Touch controls still work. <em>On a phone, open the page at its own https address and allow motion access.</em>'); return; }
+    newCup(); state = 'ready'; uprightT = 0; return refreshUI();
+  }
+  newCup(); touchTilt = 0; touchZ = 8; state = 'pouring'; refreshUI();
+});
+function beginPour() {
+  mo.tr = makeTracker(); mo.F0 = rot().F.slice(); restT = 0;
+  rec.on = cfg.rec && !replay; rec.done = false; if (rec.on) { rec.rows = []; rec.t0 = performance.now(); cfg.rec = false; $('#cfgRec').checked = false; }
+  state = 'pouring'; refreshUI();
+}
+// "Watch Claude pour": a simulated phone is moved through Claude's recorded hand movements; the app tracks its sensors like any phone
+function startReplay(cmds, opt, label) {
+  stopAll(); $('#sheet').hidden = true; modeBefore = mode; mode = 'tilt'; listen();
+  mo.sgnAcc = 0; mo.sgn = 1; mo.a = 0; mo.b = 90; mo.g = 0; mo.gyro = 0;
+  replay = makeVPhone(cmds, opt); replay.label = label || 'Replay'; newCup(); state = 'ready'; uprightT = 0; refreshUI();
+}
+$('#watch').addEventListener('click', () => { const p = POURS[pattern]; if (p) startReplay(p.cmds, p.opt, 'Claude\'s pour'); });
+$('#again').addEventListener('click', () => { $('#sheet').hidden = true; stopAll(); refreshUI(); go.click(); });
+$('#look').addEventListener('click', () => { $('#sheet').hidden = true; state = 'idle'; viewOnly = true; setTag('Your pour'); refreshUI(); });
+
+/* sensor panel: live readings, direction flips, and a recorder for tuning */
+const sens = $('#sens');
+$('#sensBtn').addEventListener('click', async () => { sens.hidden = false; syncCfg(); if (!mo.on) await startMotion(); });
+$('#sensClose').addEventListener('click', () => { sens.hidden = true; });
+function syncCfg() {
+  $('#cfgScale').value = Math.round(cfg.scale * 100); $('#scaleVal').textContent = Math.round(cfg.scale * 100) + '%';
+  $('#cfgAuto').checked = cfg.auto; $('#cfgEase').checked = cfg.ease; $('#cfgInvX').checked = cfg.invX; $('#cfgInvY').checked = cfg.invY; $('#cfgInvZ').checked = cfg.invZ; $('#cfgRec').checked = cfg.rec;
+  $('#copyLog').disabled = !rec.done;
+}
+$('#cfgScale').addEventListener('input', e => { cfg.scale = e.target.value / 100; $('#scaleVal').textContent = e.target.value + '%'; saveCfg(); });
+for (const [id, k] of [['cfgAuto', 'auto'], ['cfgEase', 'ease'], ['cfgInvX', 'invX'], ['cfgInvY', 'invY'], ['cfgInvZ', 'invZ'], ['cfgRec', 'rec']])
+  $('#' + id).addEventListener('change', e => { cfg[k] = e.target.checked; saveCfg(); });
+$('#copyLog').addEventListener('click', async () => {
+  const txt = JSON.stringify({ v: 3, ua: navigator.userAgent, sgn: mo.sgn, hz: Math.round(mo.hz), cfg, cols: 't_ms,alpha,beta,gamma,ax,ay,az,gx,gy,gz,gyro,tilt,x_mm,y_mm,z_mm,Q', rows: rec.rows });
+  try { await navigator.clipboard.writeText(txt); $('#sensNote').textContent = 'Copied ' + rec.rows.length + ' samples. Paste them into the chat with Claude.'; }
+  catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
+});
+let sensT = 0;
+function sensPanel(now) {
+  if (sens.hidden || now - sensT < 150) return; sensT = now;
+  const f = v => (v >= 0 ? '+' : '') + v.toFixed(2), tr = mo.tr, row = (a, b) => '<li><span>' + a + '</span><span>' + b + '</span></li>';
+  $('#sensRows').innerHTML = !mo.on || !mo.seen ? row('Sensors', mo.on ? 'no data yet' : 'not started')
+    : row('Jug tilt', Math.round(readTilt()) + '°') + row('Spout right / back / up', tip.x.toFixed(1) + ' / ' + tip.y.toFixed(1) + ' / ' + tip.z.toFixed(1) + ' cm' + (tr && tr.up.on ? ' · moving' : ''))
+    + row('Accel side, fwd, up', f(mo.acc[0]) + ' ' + f(mo.acc[1]) + ' ' + f(mo.acc[2])) + row('Sign convention', mo.sgn < 0 ? 'inverted (iOS style)' : 'standard') + row('Sample rate', Math.round(mo.hz) + ' Hz');
+  $('#copyLog').disabled = !rec.done;
 }
 
 /* ───────────── loop ───────────── */
-const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 let last = 0, acc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const el = Math.min(.1, (now - last) / 1000 || 0); last = now;
-  if (state === 'demo') { for (let i = 0; i < (reduce ? 900 : 5) && state === 'demo'; i++) advance(DT); }
-  else { acc += el; let n = 0; while (acc >= DT && n < 3) { advance(DT); acc -= DT; n++; } if (n === 3) acc = 0; }
-  if (state === 'idle' && mode === 'touch') { px = ptr.x; py = ptr.y; }
-  hud(); sensPanel(now);
-  const live = state === 'pouring' || state === 'ready' || state === 'demo';
-  if (dirty || live) {
-    dirty = false; paintLiquid();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawScene(ctx, S, { guide: state !== 'scored' && state !== 'settling', stream: live });
-    sctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawSide(sctx, SW, SH);
-  }
+  acc += el; let n = 0; while (acc >= DT && n < 3) { advance(DT); acc -= DT; n++; } if (n === 3) acc = 0;
+  if (state === 'idle' && !viewOnly) { if (mode === 'touch') readInput(el); else { tilt = mo.on && !replay ? readTilt() : 0; tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; } surfUpdate(); streamPhysics(false); lx = .5 + tip.x / SF.unit; ly = .5 + (tip.y - ST.thr) / SF.unit; }
+  frameView(el); hud(); sensPanel(now);
+  if (dirty) paintLiquid();
+  dirty = false;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawScene(ctx, { guide: state !== 'scored' && state !== 'settling' && !viewOnly, live: state !== 'scored' && !viewOnly });
 }
 function start(saved) {
   if (saved && (saved.pattern === 'heart' || saved.pattern === 'rosetta' || saved.pattern === 'free')) { pattern = saved.pattern; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === pattern)); }
-  syncCfg(); layout(); window.addEventListener('resize', layout);
+  syncCfg(); newCup(); layout(); window.addEventListener('resize', layout);
   if (window.ResizeObserver) new ResizeObserver(layout).observe($('#stage'));
-  startDemo(); requestAnimationFrame(frame);
+  refreshUI(); requestAnimationFrame(frame);
 }
-window.__dp = { PRM, ST, run(name) { pattern = name; startDemo(); let n = 0; while (state === 'demo' && n++ < 4000) advance(DT); for (let i = 0; i < 60; i++) advance(DT); dirty = true; return Object.assign(scorePour(name === 'free' ? 'heart' : name), { pourTime, vol, jug }); },
-  get state() { return state; }, get D() { return D; }, ND, pose: () => ({ tilt, px, py, pz, vol, jug, Q: ST.Q, w: ST.w, Fr: ST.Fr }) };
+window.__dp = { PRM, ST, SF, tip, cfg, mo, cam, startReplay, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
+  setPattern(p) { pattern = p; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === p)); stopAll(); refreshUI(); },
+  get score() { return lastScore; },
+  hash: hashD,
+  pose: () => ({ est: mo.tr && mo.raw0 && flowed && replay ? rawSpout(rot()).map((v, i) => v - mo.raw0[i]) : null, trk: mo.tr && [mo.tr.hp * 100, 0, mo.tr.up.p * 100], state, tilt, x: tip.x, y: tip.y, z: tip.z, fall: ST.fall, vol, jug, Q: ST.Q, w: ST.w, fa: ST.fa, Fr: ST.Fr, r: ST.r, vz: ST.vz, thr: ST.thr, depth: ST.depth, h: SF.h, a: SF.a, fill: fillNow(), t: clock, truth: replay && replay.truth }) };
 try { window.claude?.hot?.snapshot?.(() => ({ pattern })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 })();

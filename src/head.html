@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Dry Pour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: one-screen bar bench. A single view fills the stage: the cup seen from across the bench, the jug coming in from
+     the top with its spout as the one aiming point. Readouts sit in the corners; the judge's score sheet slides over at the end.
+     Single theme by choice: a dark petrol bench so crema, milk and steel carry the colour. */
+  --bench:#0d2a30;
+  --bench-hi:#16424a;
+  --steel:#c6d1d4;
+  --steel-dim:#7d989e;
+  --milk:#f6eedf;
+  --crema:#c27b36;
+  --ink:#1b1410;
+  --line:rgba(198,209,212,.22);
+  --signal:#ffb347;
+  --display:'Bricolage Grotesque','Avenir Next Condensed','Trebuchet MS',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:radial-gradient(120% 80% at 50% 45%,var(--bench-hi) 0%,var(--bench) 62%,#08191d 100%) var(--bench);
+  color:var(--milk);font-family:var(--display);font-size:16px;line-height:1.35;
+  overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+#app{position:relative;height:100%;max-width:560px;margin:0 auto;padding:12px 16px 14px;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-weight:800;font-size:26px;line-height:.9;letter-spacing:-.035em;font-variation-settings:'opsz' 96}
+h1 small{display:block;margin-top:5px;font:400 10px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--steel-dim)}
+
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;background:rgba(0,0,0,.18)}
+.seg button{appearance:none;border:0;background:none;color:var(--steel);font:600 14px/1 var(--display);
+  padding:8px 12px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--milk);color:var(--ink)}
+.seg button:focus-visible,.btn:focus-visible,.gauge:focus-visible{outline:2px solid var(--milk);outline-offset:2px}
+
+#stage{position:relative;min-height:0;touch-action:none;border-radius:12px;overflow:hidden}
+#scene{display:block;position:absolute;inset:0;touch-action:none;cursor:crosshair}
+body.phone #scene{cursor:default}
+#stats{position:absolute;right:8px;top:8px;margin:0;display:grid;grid-template-columns:auto auto;gap:3px 8px;
+  font:500 11px/1.1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--steel-dim);
+  font-variant-numeric:tabular-nums;pointer-events:none;text-align:right;background:rgba(6,22,26,.55);padding:7px 8px;border-radius:6px}
+#stats dt{margin:0}#stats dd{margin:0;color:var(--milk);min-width:4.6em}
+.chips{position:absolute;left:8px;top:8px;display:grid;gap:5px;justify-items:start;pointer-events:none}
+.chip{font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:5px 7px;border-radius:3px;background:rgba(6,22,26,.6);color:var(--steel-dim)}
+#foam.floats{background:var(--milk);color:var(--ink)}
+#foam.sinks{background:var(--crema);color:#fff}
+#tag{color:var(--ink);background:var(--signal)}
+#tag[hidden]{display:none}
+#readout{position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:space-between;
+  font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--steel-dim);
+  font-variant-numeric:tabular-nums;pointer-events:none}
+#readout b{color:var(--milk);font-weight:500}
+
+/* touch-mode sliders: jug tilt on the left, spout height on the right */
+.gauge{position:absolute;top:92px;bottom:34px;width:38px;border:1px solid var(--line);border-radius:8px;background:rgba(6,22,26,.3);
+  touch-action:none;overflow:hidden}
+#gTilt{left:6px}#gZ{right:6px}
+body.phone .gauge,body.view .gauge{display:none}
+.gauge.live{cursor:ns-resize;border-color:var(--steel-dim)}
+.gauge .ticks{position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 calc(10% - 1px),var(--line) calc(10% - 1px) 10%)}
+.gauge .needle{position:absolute;left:-1px;right:-1px;height:3px;margin-bottom:-1.5px;background:var(--signal);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+.gauge .name{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);
+  font:500 9px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--steel-dim)}
+.gauge .val{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:500 11px/1 var(--mono);
+  font-variant-numeric:tabular-nums;color:var(--milk);text-shadow:0 1px 2px #000}
+
+footer{display:grid;gap:8px}
+#coach{margin:0;min-height:2.7em;font-size:16px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+#coach em{font-style:normal;color:var(--steel-dim);font-weight:400}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.btn{appearance:none;border:0;border-radius:999px;background:var(--signal);color:var(--ink);
+  font:800 17px/1 var(--display);letter-spacing:-.01em;padding:14px 22px;cursor:pointer;flex:1 1 auto;min-width:120px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.quiet{background:none;color:var(--ink);border:1.5px solid var(--ink);flex:0 1 auto;min-width:0}
+.btn.ghost{background:none;color:var(--steel);border:1px solid var(--line);flex:0 0 auto;min-width:0;font-weight:600;font-size:14px;padding:11px 14px}
+.btn[hidden]{display:none}
+
+/* judge's score sheet and the sensor panel share the one loud surface */
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;max-height:calc(100% - 16px);overflow:auto;
+  background:var(--milk);color:var(--ink);border-radius:14px;padding:18px 18px 16px;
+  box-shadow:0 18px 60px rgba(0,0,0,.55);display:grid;gap:14px;
+  transform:translateY(0);transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s;-webkit-user-select:text;user-select:text}
+.sheet[hidden]{display:grid;visibility:hidden;transform:translateY(24px);opacity:0;pointer-events:none}
+.sheet .top{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+#served{width:130px;height:104px;border-radius:10px;background:#0d2a30}
+.sheet h2{margin:0;font:500 11px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.65}
+#total{font-weight:800;font-size:76px;line-height:.82;letter-spacing:-.05em;font-variation-settings:'opsz' 96;font-variant-numeric:tabular-nums}
+#total sub{font:500 14px/1 var(--mono);letter-spacing:0;vertical-align:baseline;opacity:.6;margin-left:4px}
+#verdict{margin:6px 0 0;font-weight:600;font-size:17px}
+.rows{margin:0;padding:0;list-style:none;font:400 13px/1.2 var(--mono);font-variant-numeric:tabular-nums;border-top:1.5px solid var(--ink)}
+.rows li{display:grid;grid-template-columns:1fr auto;gap:10px;padding:8px 0;border-bottom:1px dashed rgba(27,20,16,.35)}
+.rows li i{font-style:normal;opacity:.6}
+.sheet .note{margin:0;font:400 11px/1.45 var(--mono);opacity:.7}
+.sheet label{display:flex;gap:10px;align-items:center;font:400 13px/1.2 var(--mono)}
+.sheet input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);flex:none}
+.sheet input[type=range]{flex:1;accent-color:var(--ink);min-width:0}
+.sheet .opts{display:grid;gap:10px}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+@media (max-height:640px){h1{font-size:22px}#coach{font-size:14px}.btn{padding:11px 18px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Dry Pour<small>Latte art practice, no milk</small></h1>
+    <div class="seg" id="patterns" role="group" aria-label="Pattern">
+      <button type="button" data-p="heart" aria-pressed="true">Heart</button>
+      <button type="button" data-p="rosetta" aria-pressed="false">Rosetta</button>
+      <button type="button" data-p="free" aria-pressed="false">Free</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <canvas id="scene" aria-label="The cup and the jug. The spout tip is where you aim; the number beside the stream is its height above the milk."></canvas>
+    <div class="chips"><div class="chip" id="tag" hidden></div><div class="chip" id="foam">No flow</div><div class="chip" id="track">Touch</div></div>
+    <dl id="stats"><dt>Tilt</dt><dd id="sTilt">0°</dd><dt>Above milk</dt><dd id="sZ">8.0 cm</dd><dt>Flow</dt><dd id="sQ">0 ml/s</dd></dl>
+    <div class="gauge live" id="gTilt" tabindex="0" role="slider" aria-label="Jug tilt in degrees" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
+      <div class="ticks"></div><div class="name">Tilt</div><div class="needle"></div><div class="val">0°</div>
+    </div>
+    <div class="gauge live" id="gZ" tabindex="0" role="slider" aria-label="Spout height in centimetres" aria-valuemin="-1.5" aria-valuemax="12" aria-valuenow="8">
+      <div class="ticks"></div><div class="name">Height</div><div class="needle"></div><div class="val">8</div>
+    </div>
+    <div id="readout"><span>Cup <b id="rCup">25%</b></span><span>Jug <b id="rJug">230 ml</b></span></div>
+  </main>
+
+  <footer>
+    <p id="coach"></p>
+    <div class="row">
+      <div class="seg" id="modes" role="group" aria-label="Controls">
+        <button type="button" data-m="touch" aria-pressed="true">Touch</button>
+        <button type="button" data-m="tilt" aria-pressed="false">Phone</button>
+      </div>
+      <button type="button" class="btn ghost" id="watch">Watch Claude pour</button>
+      <button type="button" class="btn ghost" id="sensBtn">Sensors</button>
+      <button type="button" class="btn" id="go">Start pour</button>
+    </div>
+  </footer>
+
+  <section class="sheet" id="sheet" hidden aria-live="polite">
+    <div class="top">
+      <canvas id="served" width="260" height="208" aria-label="Your cup as served"></canvas>
+      <div>
+        <h2 id="sheetTitle">Score sheet</h2>
+        <div id="total">0<sub>/100</sub></div>
+        <p id="verdict"></p>
+      </div>
+    </div>
+    <ul class="rows" id="rows"></ul>
+    <p class="note" id="note"></p>
+    <div class="row">
+      <button type="button" class="btn quiet" id="look">Look at cup</button>
+      <button type="button" class="btn" id="again" style="background:var(--ink);color:var(--milk)">Pour again</button>
+    </div>
+  </section>
+
+  <section class="sheet" id="sens" hidden>
+    <h2>Motion sensors</h2>
+    <ul class="rows" id="sensRows"></ul>
+    <div class="opts">
+      <label><span style="flex:none">Movement scale <b id="scaleVal">100%</b></span><input type="range" id="cfgScale" min="50" max="250" step="10" value="100"></label>
+      <label><input type="checkbox" id="cfgAuto"> Set height for me (tilt and wiggle only)</label>
+      <label><input type="checkbox" id="cfgEase"> Move the jug forward and back for me (motion sensors cannot measure that)</label>
+      <label><input type="checkbox" id="cfgInvZ"> Flip up and down</label>
+      <label><input type="checkbox" id="cfgInvX"> Flip left and right</label>
+      <label><input type="checkbox" id="cfgInvY"> Flip forward and back</label>
+      <label><input type="checkbox" id="cfgRec"> Record sensors during the next pour</label>
+    </div>
+    <p class="note" id="sensNote">If the jug on screen moves the wrong way, flip that direction here. To help tune it, record a pour, then copy the log and paste it back to Claude.</p>
+    <div class="row">
+      <button type="button" class="btn quiet" id="copyLog" disabled>Copy sensor log</button>
+      <button type="button" class="btn" id="sensClose" style="background:var(--ink);color:var(--milk)">Done</button>
+    </div>
+  </section>
+</div>
