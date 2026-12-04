@@ -27,7 +27,7 @@ const tip = { x: 0, y: 2.2, z: 8 };                       // spout tip: x right,
 const SF = { h: 0, zs: 0, a: 1, unit: 9 };                // liquid surface: depth, height relative to the rim, radius, cm per sim unit
 let lx = .5, ly = .5, svx = 0, svy = 0, dirty = true, replay = null;
 const ST = { Q: 0, head: 0, v0h: 0, v0z: 0, fall: 0, tf: 0, thr: 0, vz: 0, v: 0, r: 0, Fr: 0, w: 0, fa: 0, depth: 0 };
-const best = {}, cfg = { scale: 1, auto: false, invX: false, invY: false, invZ: false, rec: false, ease: true };
+const best = {}, cfg = { scale: 1, auto: false, invX: false, invY: false, invZ: false, rec: false, ease: true, cam: true };
 try { Object.assign(best, JSON.parse(localStorage.getItem('drypour.best3') || '{}')); Object.assign(cfg, JSON.parse(localStorage.getItem('drypour.cfg3') || '{}')); cfg.rec = false; } catch (e) {}
 const saveCfg = () => { try { localStorage.setItem('drypour.cfg3', JSON.stringify(cfg)); } catch (e) {} };
 

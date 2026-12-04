@@ -53,6 +53,8 @@ body.phone #scene{cursor:default}
   font-variant-numeric:tabular-nums;pointer-events:none;text-align:right;background:rgba(6,22,26,.55);padding:7px 8px;border-radius:6px}
 #stats dt{margin:0}#stats dd{margin:0;color:var(--milk);min-width:4.6em}
 .chips{position:absolute;left:8px;top:8px;display:grid;gap:5px;justify-items:start;pointer-events:none}
+#track.lock{background:var(--milk);color:var(--ink)}#track.warn{background:var(--signal);color:var(--ink)}
+#camview{width:66px;height:88px;border-radius:6px;border:1px solid var(--line);display:block}#camview[hidden]{display:none}
 .chip{font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:5px 7px;border-radius:3px;background:rgba(6,22,26,.6);color:var(--steel-dim)}
 #foam.floats{background:var(--milk);color:var(--ink)}
 #foam.sinks{background:var(--crema);color:#fff}
@@ -124,7 +126,7 @@ footer{display:grid;gap:8px}
 
   <main id="stage">
     <canvas id="scene" aria-label="The cup and the jug. The spout tip is where you aim; the number beside the stream is its height above the milk."></canvas>
-    <div class="chips"><div class="chip" id="tag" hidden></div><div class="chip" id="foam">No flow</div><div class="chip" id="track">Touch</div></div>
+    <div class="chips"><div class="chip" id="tag" hidden></div><div class="chip" id="foam">No flow</div><div class="chip" id="track">Touch</div><canvas id="camview" width="66" height="88" hidden aria-label="What the front camera is tracking"></canvas></div>
     <dl id="stats"><dt>Tilt</dt><dd id="sTilt">0°</dd><dt>Above milk</dt><dd id="sZ">8.0 cm</dd><dt>Flow</dt><dd id="sQ">0 ml/s</dd></dl>
     <div class="gauge live" id="gTilt" tabindex="0" role="slider" aria-label="Jug tilt in degrees" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
       <div class="ticks"></div><div class="name">Tilt</div><div class="needle"></div><div class="val">0°</div>
@@ -170,8 +172,9 @@ footer{display:grid;gap:8px}
     <ul class="rows" id="sensRows"></ul>
     <div class="opts">
       <label><span style="flex:none">Movement scale <b id="scaleVal">100%</b></span><input type="range" id="cfgScale" min="50" max="250" step="10" value="100"></label>
+      <label><input type="checkbox" id="cfgCam"> Use the front camera to measure where the phone is (the picture stays on this phone)</label>
       <label><input type="checkbox" id="cfgAuto"> Set height for me (tilt and wiggle only)</label>
-      <label><input type="checkbox" id="cfgEase"> Move the jug forward and back for me (motion sensors cannot measure that)</label>
+      <label><input type="checkbox" id="cfgEase"> Without the camera, move the jug forward and back for me</label>
       <label><input type="checkbox" id="cfgInvZ"> Flip up and down</label>
       <label><input type="checkbox" id="cfgInvX"> Flip left and right</label>
       <label><input type="checkbox" id="cfgInvY"> Flip forward and back</label>
@@ -413,7 +416,7 @@ const tip = { x: 0, y: 2.2, z: 8 };                       // spout tip: x right,
 const SF = { h: 0, zs: 0, a: 1, unit: 9 };                // liquid surface: depth, height relative to the rim, radius, cm per sim unit
 let lx = .5, ly = .5, svx = 0, svy = 0, dirty = true, replay = null;
 const ST = { Q: 0, head: 0, v0h: 0, v0z: 0, fall: 0, tf: 0, thr: 0, vz: 0, v: 0, r: 0, Fr: 0, w: 0, fa: 0, depth: 0 };
-const best = {}, cfg = { scale: 1, auto: false, invX: false, invY: false, invZ: false, rec: false, ease: true };
+const best = {}, cfg = { scale: 1, auto: false, invX: false, invY: false, invZ: false, rec: false, ease: true, cam: true };
 try { Object.assign(best, JSON.parse(localStorage.getItem('drypour.best3') || '{}')); Object.assign(cfg, JSON.parse(localStorage.getItem('drypour.cfg3') || '{}')); cfg.rec = false; } catch (e) {}
 const saveCfg = () => { try { localStorage.setItem('drypour.cfg3', JSON.stringify(cfg)); } catch (e) {} };
 
@@ -830,11 +833,14 @@ function trackStep(T, a, gyro, dt) {
   strokeStep(T.up, a[2], dt);
 }
 const mo = { on: false, seen: 0, a: 0, b: 90, g: 0, sgn: 1, sgnAcc: 0, F0: [0, 1], raw0: [0, 0, 0], tr: null, acc: [0, 0, 0], gyro: 0, hz: 60 };
-const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, p: [0, 0, 0], p0: [0, 0, 0], age: 9 };
+const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, sim: false, p: [0, 0, 0], ref: null, F: null, tcap: 0, seen: -9, n: 0, frames: 0, err: '', dist: 0 };
+const ohist = [];                             // the last half second of orientation readings, so a camera frame can be matched to the pose it was taken in
+const fus = { e: [0, 0, 0], r: [0, 0, 0], l: [0, 0, 0], h: [], camT: 0, nref: 0 };   // the blended estimate of spout travel since first flow
 const rec = { on: false, done: false, rows: [], t0: 0, n: 0 };
 let autoZ = 8, eased = 0, strike = false;
-function rot() {
-  const d = Math.PI / 180, ca = Math.cos(mo.a * d), sa = Math.sin(mo.a * d), cb = Math.cos(mo.b * d), sb = Math.sin(mo.b * d), cg = Math.cos(mo.g * d), sg = Math.sin(mo.g * d);
+const rot = () => rotOf(mo.a, mo.b, mo.g);
+function rotOf(al, be, ga) {
+  const d = Math.PI / 180, ca = Math.cos(al * d), sa = Math.sin(al * d), cb = Math.cos(be * d), sb = Math.sin(be * d), cg = Math.cos(ga * d), sg = Math.sin(ga * d);
   const X = [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg], Y = [-sa * cb, ca * cb, sb], Zc = [ca * sg + sa * sb * cg, sa * sg - ca * sb * cg, cb * cg];
   let fx = Y[0] - Zc[0], fy = Y[1] - Zc[1]; const n = Math.hypot(fx, fy) || 1;      // which way the jug faces, well defined from upright to flat
   return { X, Y, Zc, F: [fx / n, fy / n] };
@@ -842,7 +848,8 @@ function rot() {
 const readTilt = () => { const o = rot(); return clamp(Math.atan2(o.Zc[2], o.Y[2]) * 180 / Math.PI, 0, 100); };
 // the phone's long axis (toward the spout) in the user's frame: right, away, up
 const spoutAxis = o => [(o.Y[0] * mo.F0[1] - o.Y[1] * mo.F0[0]) * (cfg.invX ? -1 : 1), o.Y[0] * mo.F0[0] + o.Y[1] * mo.F0[1], o.Y[2]];
-function onOrient(e) { if (e.beta == null || (replay && e.isTrusted)) return; mo.a = e.alpha || 0; mo.b = e.beta; mo.g = e.gamma || 0; mo.seen++; }
+function onOrient(e) { if (e.beta == null || (replay && e.isTrusted)) return; mo.a = e.alpha || 0; mo.b = e.beta; mo.g = e.gamma || 0; mo.seen++;
+  ohist.push({ t: tNow(), a: mo.a, b: mo.b, g: mo.g }); if (ohist.length > 40) ohist.shift(); }
 function onMotion(e) {
   if (replay && e.isTrusted) return;
   const a = e.acceleration, gI = e.accelerationIncludingGravity, o = rot(), up = [o.X[2], o.Y[2], o.Zc[2]];
@@ -888,37 +895,162 @@ function rawSpout(o) {
 }
 function onFirstFlow() {
   if (mode !== 'tilt' || !mo.tr) return;
-  mo.raw0 = rawSpout(rot()); off.x = off.y = off.z = 0; eased = 0; strike = false; autoZ = HOME.z; cam.p0 = cam.p.slice();
+  mo.raw0 = rawSpout(rot()); off.x = off.y = off.z = 0; eased = 0; strike = false; autoZ = HOME.z;
+  fus.e = [0, 0, 0]; fus.r = mo.raw0.slice(); fus.l = [0, JUG.L * spoutAxis(rot())[1], JUG.L * spoutAxis(rot())[2]]; fus.h = []; fus.nref = 0; cam.ref = null; cam.F = mo.F0.slice(); cam.seen = -9;
 }
+// Blend: follow the motion sensors from moment to moment (they are quick), and keep pulling the result onto the camera's measurement
+// (it is slower but does not drift). Each camera sighting is compared with where the estimate was when that frame was taken.
+const camLive = () => cam.on && cam.ok && camAge() < 1.2;
+function fuse(o, dt) {
+  const r = rawSpout(o), e = fus.e, t = tNow(), fresh = cam.on && cam.ok && camAge() < .35;
+  // Without the camera the app has to guess how tipping the phone moves its top edge (it assumes the phone turns about its middle).
+  // With the camera that guess is dropped for forward and height: the camera sits at the top edge and sees where it really went,
+  // so a jug tipped about its spout, as a barista tips one, stays where it is.
+  const lev = [0, JUG.L * spoutAxis(o)[1], JUG.L * spoutAxis(o)[2]];
+  for (let i = 0; i < 3; i++) { e[i] += r[i] - fus.r[i] - (fresh ? lev[i] - fus.l[i] : 0); fus.r[i] = r[i]; fus.l[i] = lev[i]; }
+  if (fresh) {
+    let h = null; for (let i = fus.h.length - 1; i >= 0; i--) if (fus.h[i].t <= cam.tcap) { h = fus.h[i]; break; }
+    if (!h) return keep(e, t);                                   // a frame from before the pour began
+    const was = h.e;
+    // The camera's zero is settled over its first dozen sightings, not taken from one: a single frame is too jittery to anchor to.
+    if (cam.tcap !== fus.camT && fus.nref < 12) {
+      fus.nref++; if (!cam.ref) cam.ref = [0, 0, 0];
+      for (let i = 0; i < 3; i++) cam.ref[i] += (cam.p[i] - was[i] - cam.ref[i]) / fus.nref;
+    }
+    fus.camT = cam.tcap;
+    // A disagreement of a few millimetres is mostly the camera's jitter and your head moving, not the jug, and is all but ignored,
+    // so a jug held still stays still. A larger one is real movement and is taken up quickly, the faster the larger it is.
+    const tau = [1, 1, .4], dead = [.5, .5, .6], sig = [.6, .6, 1.5];
+    for (let i = 0; i < 3; i++) {
+      const er = cam.p[i] - cam.ref[i] - was[i], e2 = er * er, c = er * Math.min(.5, (1 - Math.exp(-dt / tau[i])) * e2 / (e2 + dead[i] * dead[i]) * (1 + e2 / (sig[i] * sig[i])));
+      e[i] += c; for (const q of fus.h) q.e[i] += c;
+    }
+  }
+  return keep(e, t);
+}
+function keep(e, t) { fus.h.push({ t, e: e.slice() }); if (fus.h.length > 24) fus.h.shift(); return e; }
 function readInput(dt) {
   if (mode !== 'tilt') {
     tilt = touchTilt; tip.x = ptr.x; tip.y = ptr.y + ST.thr; tip.z = Math.max(tipFloor(), touchZ); return;
   }
   const o = rot(), tr = mo.tr; tilt = readTilt();
   if (state !== 'pouring' || !tr || !flowed) { tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; return; }
-  let dx, dy, dz;
-  cam.age += dt;
-  if (cam.on && cam.ok && cam.age < .4) { dx = cam.p[0] - cam.p0[0]; dy = cam.p[1] - cam.p0[1]; dz = cam.p[2] - cam.p0[2]; }
-  else {
-    const r = rawSpout(o); dx = r[0] - mo.raw0[0]; dy = r[1] - mo.raw0[1]; dz = r[2] - mo.raw0[2];
-    // Motion sensors cannot measure the arm sliding forward or back, so in this mode the app does that part of the travel:
+  const e = fuse(o, dt); let dx = e[0], dy = e[1], dz = e[2];
+  if (!camLive()) {
+    // Without the camera, motion sensors cannot measure the arm sliding forward or back, so the app does that part of the travel:
     // it eases the jug back while a rosetta is being laid, and carries it forward through the pattern once you lift to finish.
     if (cfg.ease) {
       if (!strike && ST.fa > .3) { if (pattern === 'rosetta') { if (eased > -2.8) eased -= 1.0 * dt; } else if (eased > -1.7) eased -= 2.5 * dt; }
       if (artT > 1 && ST.Q > 0 && ST.fall > 2.2) strike = true;
       if (strike && tip.y - ST.thr > -.66 * SF.a) eased += 7 * dt;
     }
-    dy += eased;
   }
+  dy += eased;
   if (cfg.auto) { const t = fillNow() < .5 ? 7 : artT > .5 && ST.Q < 9 ? 4 : -1.5; autoZ += (t - autoZ) * (1 - Math.exp(-dt / .2)); dz = autoZ - HOME.z - off.z; }
   // like a cursor at the edge of a screen: push past a limit and the limit moves with you, so coming back responds at once
   let x = HOME.x + dx + off.x, y = HOME.y - dy + off.y, z = HOME.z + dz + off.z;
   const bx = CUP.Rr + .5; if (x < -bx) { off.x += -bx - x; x = -bx; } else if (x > bx) { off.x += bx - x; x = bx; }
   if (y < -CUP.Rr) { off.y += -CUP.Rr - y; y = -CUP.Rr; } else if (y > CUP.Rr + 3.5) { off.y += CUP.Rr + 3.5 - y; y = CUP.Rr + 3.5; }
   tip.x = x; tip.y = y;
-  const zf = tipFloor(); if (z < zf) { off.z += zf - z; z = zf; } else if (z > 13) { off.z += 13 - z; z = 13; }
+  // The spout cannot go into the milk. Pressing on down is taken up as slack (up to 2 cm) rather than thrown away, so that small
+  // wobbles in the measured height do not lift a jug you are holding firmly down at the surface.
+  const zf = tipFloor(); if (z < zf) { if (z < zf - 2) off.z += zf - 2 - z; z = zf; } else if (z > 13) { off.z += 13 - z; z = 13; }
   tip.z = z;
 }
+
+/* ───────────── input: where the phone is, measured by its front camera ─────────────
+   Motion sensors cannot tell a phone being lowered slowly from their own drift. The front camera can: while you look at the screen it
+   sees your face. Your eyes are a known distance apart, so how far apart they appear gives the distance to your head, and where they
+   appear gives the direction. Turned by the phone's measured orientation, that is where the top of the phone (the camera sits at the
+   spout) is relative to your head: up, sideways and forward, in centimetres, with nothing to drift.
+   The picture never leaves the phone: it is read frame by frame here and thrown away. */
+const CAMK = { ipd: 6.3, fk: .75, lat: .07 };          // eye spacing, cm; focal length as a share of the frame's long side; capture delay assumed when the browser does not report it, s
+const tNow = () => replay ? replay.t : performance.now() / 1000, camAge = () => tNow() - cam.seen;
+// One sighting of the face: tx, ty = where the midpoint of the eyes is in the picture (right and down positive, in units of focal
+// length), s = eye spacing in the same units, tcap = when the frame was taken.
+function camObserve(tx, ty, s, tcap) {
+  if (!(s > .02 && s < 1.2)) return;
+  // the orientation the phone had when the frame was taken, not the one it has now
+  let h = null; for (let i = ohist.length - 1; i >= 0; i--) { h = ohist[i]; if (h.t <= tcap) break; }
+  if (!h) return;
+  const o = rotOf(h.a, h.b, h.g), Z = CAMK.ipd / s, fx = -tx * Z, fy = -ty * Z, fz = Z;             // the face in the phone's own axes
+  const E = -(o.X[0] * fx + o.Y[0] * fy + o.Zc[0] * fz), N = -(o.X[1] * fx + o.Y[1] * fy + o.Zc[1] * fz), U = -(o.X[2] * fx + o.Y[2] * fy + o.Zc[2] * fz);
+  const F = cam.F || mo.F0, k = cfg.scale;
+  cam.p = [(E * F[1] - N * F[0]) * (cfg.invX ? -1 : 1) * k, (E * F[0] + N * F[1]) * (cfg.invY ? -1 : 1) * k, U * (cfg.invZ ? -1 : 1) * k];
+  cam.tcap = tcap; cam.seen = tNow(); cam.ok = true; cam.n++; cam.dist = Z;
+}
+// the face detector (about 15 MB the first time, then cached by the browser); fetched as soon as Phone mode is chosen
+function loadDetector() {
+  return cam.loading || (cam.loading = (async () => {
+    const base = p => new URL('vendor/mediapipe/' + p, document.baseURI).href;
+    const vis = await import(base('vision_bundle.mjs')), files = await vis.FilesetResolver.forVisionTasks(base('wasm'));
+    return vis.FaceDetector.createFromOptions(files, { baseOptions: { modelAssetPath: base('blaze_face_short_range.tflite'), delegate: 'CPU' }, runningMode: 'VIDEO', minDetectionConfidence: .5 });
+  })().catch(e => { cam.loading = null; throw e; }));
+}
+async function startCamera() {
+  if (cam.on) return true;
+  if (cam.starting) return cam.starting;
+  cam.err = '';
+  return cam.starting = (async () => {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera access here');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 640 }, frameRate: { ideal: 30 } } });
+      cam.stream = stream;
+      const v = cam.video = document.createElement('video'); v.playsInline = true; v.muted = true; v.autoplay = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+      // kept on the page (but out of sight): some phones stop feeding a video that is not part of the page
+      v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.appendChild(v);
+      v.srcObject = stream; await v.play();
+      cam.det = await loadDetector();
+      if (cam.stream !== stream) return false;                                   // switched off while the detector was loading
+      cam.on = true; cam.ok = false; cam.n = cam.frames = 0; camLoop(); return true;
+    } catch (e) { cam.err = e && (e.name === 'NotAllowedError' ? 'camera permission was not given' : e.message || e.name) || 'failed'; stopCamera(); return false; }
+    finally { cam.starting = null; }
+  })();
+}
+function stopCamera() {
+  cam.on = cam.ok = false; cam.seen = -9;
+  if (cam.stream) { cam.stream.getTracks().forEach(t => t.stop()); cam.stream = null; }
+  cam.det = null;
+  if (cam.video) { try { cam.video.srcObject = null; cam.video.remove(); } catch (e) {} }
+  cam.video = null; cam.kp = null;
+}
+function camLoop() {
+  const v = cam.video; let last = -1, fresh = null;
+  // where the browser reports exactly when each frame was taken, use that; everywhere else assume the usual delay
+  if (v.requestVideoFrameCallback) { const cb = (now, meta) => { if (cam.video !== v) return; fresh = { now, cap: meta && meta.captureTime }; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
+  const tick = () => {
+    if (cam.video !== v || !cam.on) return;
+    setTimeout(tick, 30);
+    const w = v.videoWidth, h = v.videoHeight, now = performance.now();
+    if (!w || !h || v.readyState < 2 || v.currentTime === last) return;
+    last = v.currentTime;
+    try {
+      const r = cam.det.detectForVideo(v, now), d = r.detections && r.detections[0]; cam.frames++;
+      if (d && d.keypoints && d.keypoints.length > 1) {
+        const f = CAMK.fk * Math.max(w, h), re = d.keypoints[0], le = d.keypoints[1];
+        cam.kp = d.keypoints; cam.kpT = now;
+        let tx = ((re.x + le.x) / 2 * w - w / 2) / f, ty = ((re.y + le.y) / 2 * h - h / 2) / f;
+        // the picture follows the way the screen is turned; the motion sensors do not, so turn the sighting back to the phone's own axes
+        const ang = (screen.orientation && screen.orientation.angle) || 0;
+        if (ang === 90) [tx, ty] = [ty, -tx]; else if (ang === 270) [tx, ty] = [-ty, tx]; else if (ang === 180) [tx, ty] = [-tx, -ty];
+        camObserve(tx, ty, Math.hypot((re.x - le.x) * w, (re.y - le.y) * h) / f, (fresh && fresh.cap && now - fresh.now < 50 ? fresh.cap : now - CAMK.lat * 1000) / 1000);
+      } else if (now - (cam.kpT || 0) > 400) cam.kp = null;
+    } catch (e) { cam.err = String(e && e.message || e).slice(0, 80); }
+  };
+  tick();
+}
+// a small live view of what the camera has locked on to, so you can see that it is tracking you
+function drawCamView(cv) {
+  const v = cam.video, c = cv.getContext('2d'), W = cv.width, H = cv.height;
+  c.fillStyle = '#06161a'; c.fillRect(0, 0, W, H);
+  if (!v || !v.videoWidth) return;
+  c.save(); c.translate(W, 0); c.scale(-1, 1);                                  // mirrored, like a selfie preview
+  const s = Math.max(W / v.videoWidth, H / v.videoHeight), dw = v.videoWidth * s, dh = v.videoHeight * s, ox = (W - dw) / 2, oy = (H - dh) / 2;
+  c.globalAlpha = .75; c.drawImage(v, ox, oy, dw, dh); c.globalAlpha = 1;
+  if (cam.kp && camAge() < .5) { c.fillStyle = '#ffb240'; for (let i = 0; i < 2; i++) { c.beginPath(); c.arc(ox + cam.kp[i].x * dw, oy + cam.kp[i].y * dh, 2.5, 0, 7); c.fill(); } }
+  c.restore();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && cam.on && !cam.sim) stopCamera(); });
 
 /* ───────────── a simulated phone, moved like a hand moves one ─────────────
    Used for "Watch Claude pour" and for testing. It does not touch the jug, the milk or the cup. It holds a rigid phone in space,
@@ -926,7 +1058,9 @@ function readInput(dt) {
    (orientation, acceleration with and without gravity, with sensor noise, bias, attitude error and hand tremor), and delivers those
    readings as ordinary deviceorientation / devicemotion events. The app then has to track them exactly as it would a real phone.
    A movement is { d: seconds, x, y, z: where to bring the spout, in cm (right, away from you, up) from where the phone started,
-   tilt: degrees from upright, wig: [amplitude cm, Hz] side-to-side wiggle, circ: [radius cm, Hz] }. Moves are minimum-jerk, as arms move. */
+   tilt: degrees from upright, wig: [amplitude cm, Hz] side-to-side wiggle, circ: [radius cm, Hz] }. Moves are minimum-jerk, as arms move.
+   aim: [x, y] makes the hand steer by eye instead: it looks at where the app is drawing the spout over the cup (a quarter of a second
+   late, as a person would) and drifts the hand until the spout is drawn at that spot. It never sees anything but the screen. */
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function makeVPhone(cmds, opt) {
   opt = Object.assign({ seed: 1, heading: 35, ios: false, noise: 1, dom: true, wrist: .8 }, opt || {});
@@ -940,11 +1074,31 @@ function makeVPhone(cmds, opt) {
   const bias = [0, 1, 2].map(() => N * .06 * (2 * rnd() - 1)), att = [0, 0];
   const hd = opt.heading * Math.PI / 180, F = [-Math.sin(hd), Math.cos(hd)], R0 = [Math.cos(hd), Math.sin(hd)], D2R = Math.PI / 180;
   let t = 0, ph = 0, cph = 0, seg = 0;
+  const fb = { p: [0, 0], a: [0, 0], b: [0, 0], v: [0, 0], seen: [] };       // steering by eye: hand offset before, now, next; its speed; what the eye saw
+  // The simulated phone's front camera. The simulated person's head stays (nearly) where it is while the phone moves; each frame the
+  // camera reports where the eyes appear, as a face detector would: a little noisy, a little late, sometimes missing, and with a lens
+  // that is not quite what the app assumes. head = where the eyes are from the phone's starting spout (right, away, up), cm.
+  // The head wanders a few millimetres on its own (sway: 1 would be a head swaying as freely as the hand, but both ride on one body).
+  const C = opt.cam ? Object.assign({ head: [0, -18, 40], fm: 1.08, ipd: 6.5, delay: .09, tErr: .02, drop: .04, fps: 30, sway: .5 }, opt.cam === true ? {} : opt.cam) : null;
+  const rnc = mulberry(opt.seed + 7919), gsc = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnc(); return (u - 3) * 1.414; };      // its own dice, so the motion sensors' noise is the same with or without it
+  const camQ = [], hsw = [0, 1, 2].map(() => [0, 1].map(() => ({ w: TAU * (.12 + .3 * rnc()), ph: TAU * rnc(), A: N * (C ? C.sway : 0) * .35 * (.5 + rnc()) }))); let camNext = 0;
+  function camFrame(q, A) {
+    const H = C.head.map((v, i) => v + hsw[i][0].A * Math.sin(hsw[i][0].w * t + hsw[i][0].ph) + hsw[i][1].A * Math.sin(hsw[i][1].w * t + hsw[i][1].ph));
+    const W = [R0[0] * (H[0] - q.p[0]) + F[0] * (H[1] - q.p[1]), R0[1] * (H[0] - q.p[0]) + F[1] * (H[1] - q.p[1]), H[2] - q.p[2]];
+    const fd = [A.X, A.Y, A.Z].map(ax => ax[0] * W[0] + ax[1] * W[1] + ax[2] * W[2]);
+    me.camSeen = false;
+    if (fd[2] < 8) return;
+    const tx = -fd[0] / fd[2], ty = -fd[1] / fd[2];
+    if (Math.abs(tx) > .43 || Math.abs(ty) > .58 || rnc() < C.drop) return;                 // out of the picture, or a missed detection
+    me.camSeen = true;
+    camQ.push({ due: t + C.delay * (.8 + .4 * rnc()), tcap: t + C.tErr, tx: (tx + N * .004 * gsc()) * C.fm, ty: (ty + N * .004 * gsc()) * C.fm, s: C.ipd / fd[2] * C.fm * (1 + N * .025 * gsc()) });
+  }
   function at(tt, dph, dcph) {
     let i = seg; while (i < segs.length - 1 && tt >= segs[i].t0 + segs[i].d) i++; while (i > 0 && tt < segs[i].t0) i--;
     const S = segs[i], u = mj((tt - S.t0) / S.d), L = (k) => S.a[k] + (S.b[k] - S.a[k]) * u, r = clamp((tt - S.t0) / .3, 0, 1);
     const wa = S.a.wig[0] + (S.b.wig[0] - S.a.wig[0]) * r, ca = S.a.circ[0] + (S.b.circ[0] - S.a.circ[0]) * r;
     const p = [L('x') + wa * Math.sin(ph + dph) + ca * Math.cos(cph + dcph), L('y') + ca * Math.sin(cph + dcph), L('z')];
+    const f = dph < 0 || tt < t ? fb.a : dph > 0 || tt > t ? fb.b : fb.p; p[0] += f[0]; p[1] += f[1];
     for (let a = 0; a < 3; a++) {
       for (const q of trem[a]) p[a] += q.A * 100 / (q.w * q.w) * Math.sin(q.w * tt + q.ph);      // A is an acceleration amplitude, m/s^2
       for (const q of sway[a]) p[a] += q.A * Math.sin(q.w * tt + q.ph);
@@ -964,8 +1118,13 @@ function makeVPhone(cmds, opt) {
     if (opt.dom) { try { const E = type === 'devicemotion' ? DeviceMotionEvent : DeviceOrientationEvent, ev = new E(type, init); if (type === 'devicemotion' ? ev.acceleration && ev.acceleration.x === init.acceleration.x : ev.beta === init.beta) { window.dispatchEvent(ev); return; } } catch (e) {} opt.dom = false; }
     (type === 'devicemotion' ? onMotion : onOrient)(init);
   }
-  const me = { T, opt, truth: null, get t() { return t; }, get done() { return t >= T; },
+  const me = { T, opt, truth: null, camSeen: false, get t() { return t; }, get done() { return t >= T; },
     step(dt) {
+      // the eye: where the app drew the spout a quarter of a second ago; the hand drifts to put it where it is wanted
+      fb.seen.push([tip.x, tip.y]); if (fb.seen.length > 16) fb.seen.shift();
+      { let i = seg; while (i < segs.length - 1 && t >= segs[i].t0 + segs[i].d) i++; const aim = segs[i].b.aim, see = fb.seen[0];
+        const want = aim && flowed ? [aim[0] == null ? 0 : clamp(1.2 * (aim[0] - see[0]), -8, 8), aim[1] == null ? 0 : clamp(-1.2 * (aim[1] - see[1]), -8, 8)] : [0, 0];
+        for (let k = 0; k < 2; k++) { fb.v[k] += (want[k] - fb.v[k]) * dt / .15; fb.b[k] = fb.p[k] + fb.v[k] * dt; } }
       const q = at(t, 0, 0), w = TAU * q.hz * dt, cw = TAU * q.chz * dt;
       const q0 = at(t - dt, -w, -cw), q1 = at(t + dt, w, cw), A = axes(q), c0 = centre(q0, axes(q0)), c = centre(q, A), c1 = centre(q1, axes(q1));
       ph += w; cph += cw;
@@ -979,38 +1138,44 @@ function makeVPhone(cmds, opt) {
       emit('deviceorientation', o);
       emit('devicemotion', { acceleration: { x: a[0], y: a[1], z: a[2] }, accelerationIncludingGravity: { x: g[0], y: g[1], z: g[2] },
         rotationRate: { alpha: (q1.yaw - q0.yaw) / (2 * dt), beta: -(q1.tilt - q0.tilt) / (2 * dt), gamma: (q1.roll - q0.roll) / (2 * dt) }, interval: dt * 1000 });
+      if (C) { if (t >= camNext) { camNext += 1 / C.fps; camFrame(q, A); } while (camQ.length && camQ[0].due <= t) { const f = camQ.shift(); camObserve(f.tx, f.ty, f.s, f.tcap); } }
       me.truth = { t, x: q.p[0], y: q.p[1], z: q.p[2], tilt: q.tilt };
-      t += dt;
+      t += dt; fb.a = fb.p.slice(); fb.p = fb.b.slice();
     } };
   return me;
 }
 
 /* Claude's pours: the hand movements Claude chose, one attempt at a time, by looking at the screen after each attempt and adjusting.
    Each line is one movement of the hand holding the phone: d seconds, tilt in degrees, x / y / z in cm from where the phone started
-   (right, away, up), wig = side-to-side wiggle [cm, Hz], circ = circling [cm, Hz]. They are replayed through the simulated phone in
-   vphone.js, so the app only ever sees motion-sensor readings, never these numbers. */
+   (right, away, up), wig = side-to-side wiggle [cm, Hz], circ = circling [cm, Hz], aim = steer by eye until the app draws the spout
+   over that spot in the cup. They are replayed through the simulated phone in vphone.js, front camera included (cam: true), so the
+   app only ever sees motion-sensor readings and camera sightings of a face, never these numbers.
+   Both pours do what a barista does: fill from high, come right down to the surface with the flow nearly shut, then open it up. */
 const POURS = {
-  heart: { opt: { seed: 1 }, cmds: [
+  heart: { opt: { seed: 2, cam: true }, cmds: [
     {d: 1.0},
     {d: 0.9, tilt: 55},
-    {d: 5.0, tilt: 61.5, circ: [1.0, 1.0]},
-    {d: 0.5, z: -9.5, tilt: 66, circ: [0, 1.0]},
-    {d: 1.8, tilt: 72.5, z: -9.0},
-    {d: 1.5, tilt: 78, z: -8.6},
-    {d: 0.35, z: -4.8, tilt: 76},
-    {d: 0.4, tilt: 74, y: 3},
-    {d: 0.3, tilt: 30, z: -3},
+    {d: 5.0, tilt: 61.5, circ: [1.0, 1.0], aim: [0, 2.2]},
+    {d: 0.5, z: -11.5, tilt: 57, circ: [0, 1.0]},
+    {d: 0.7},
+    {d: 0.35, tilt: 66, aim: null},
+    {d: 1.6, tilt: 72.5, y: -0.6},
+    {d: 1.5, tilt: 78, y: -1.2},
+    {d: 0.35, z: -6.8, tilt: 76},
+    {d: 0.4, tilt: 72, y: 5.5},
+    {d: 0.3, tilt: 30, z: -5},
     {d: 0.8, tilt: 0} ] },
-  rosetta: { opt: { seed: 1 }, cmds: [
+  rosetta: { opt: { seed: 1, cam: true }, cmds: [
     {d: 1.0},
     {d: 0.9, tilt: 55},
-    {d: 5.0, tilt: 61.5, circ: [1.0, 1.0]},
-    {d: 0.5, z: -9.5, tilt: 66, circ: [0, 1.0]},
-    {d: 1.6, tilt: 71.5, z: -9.0, wig: [1.1, 2.6]},
-    {d: 1.9, tilt: 78, z: -8.6, wig: [0.9, 2.6]},
-    {d: 0.35, z: -4.8, tilt: 74, x: -0.4, wig: [0, 2.6]},
-    {d: 0.45, tilt: 72, y: 3},
-    {d: 0.3, tilt: 30, z: -3},
+    {d: 5.0, tilt: 61.5, circ: [1.0, 1.0], aim: [0, 1.0]},
+    {d: 0.5, z: -11.5, tilt: 57, circ: [0, 1.0]},
+    {d: 0.7},
+    {d: 0.35, tilt: 66, aim: null},
+    {d: 3.5, tilt: 78, y: -3.2, wig: [1.0, 2.6]},
+    {d: 0.3, z: -6.8, tilt: 75, wig: [0, 2.6]},
+    {d: 0.45, tilt: 73.5, y: 2.2},
+    {d: 0.3, tilt: 30, z: -5},
     {d: 0.8, tilt: 0} ] }
 };
 
@@ -1021,7 +1186,7 @@ function showScore() {
   state = 'scored';
   const r = scorePour(pattern), name = { heart: 'Heart', rosetta: 'Rosetta', free: 'Free pour' }[pattern];
   lastScore = r; r.hash = hashD();
-  if (replay) { const who = replay.label || 'Replay'; replay = null; mode = modeBefore; state = 'idle'; setTag(who + ' · ' + r.total + '/100'); viewOnly = true; refreshUI(); return; }
+  if (replay) { const who = replay.label || 'Replay'; replay = null; mode = modeBefore; if (cam.sim) { cam.sim = cam.on = cam.ok = false; } state = 'idle'; setTag(who + ' · ' + r.total + '/100'); viewOnly = true; refreshUI(); return; }
   const prev = best[pattern] || 0, isBest = r.total > prev;
   if (isBest) { best[pattern] = r.total; try { localStorage.setItem('drypour.best3', JSON.stringify(best)); } catch (e) {} }
   $('#sheetTitle').textContent = 'Score sheet · ' + name;
@@ -1037,21 +1202,23 @@ function showScore() {
 const go = $('#go');
 let lastHud = '', viewOnly = false, modeBefore = 'touch';
 function hud() {
-  const key = [tilt.toFixed(0), ST.fall.toFixed(1), ST.Q.toFixed(0), Math.round(fillNow() * 100), Math.round(jug), mode, state, ST.Q > 0 ? (ST.w >= .5 ? 1 : 0) : 2, cam.on && cam.ok ? 1 : 0, !!replay].join();
+  const key = [tilt.toFixed(0), ST.fall.toFixed(1), ST.Q.toFixed(0), Math.round(fillNow() * 100), Math.round(jug), mode, state, ST.Q > 0 ? (ST.w >= .5 ? 1 : 0) : 2, cam.on ? (camLive() ? 2 : 1) : 0, !!replay].join();
   if (key === lastHud) return; lastHud = key;
   $('#sTilt').textContent = Math.round(tilt) + '°'; $('#sZ').textContent = ST.fall.toFixed(1) + ' cm'; $('#sQ').textContent = Math.round(ST.Q) + ' ml/s';
   const fo = $('#foam'); fo.className = 'chip' + (ST.Q > 0 ? (ST.w >= .5 ? ' floats' : ' sinks') : ''); fo.textContent = ST.Q > 0 ? (ST.w >= .5 ? 'Foam floats' : 'Milk dives under') : 'No flow';
   $('#rCup').textContent = Math.round(fillNow() * 100) + '%'; $('#rJug').textContent = Math.round(jug) + ' ml';
-  $('#track').textContent = replay ? 'Simulated phone' : mode !== 'tilt' ? 'Touch' : cam.on && cam.ok ? 'Camera + motion' : 'Motion sensors';
+  $('#track').textContent = (replay ? 'Simulated · ' : '') + (mode !== 'tilt' ? 'Touch' : camLive() ? 'Camera lock' : cam.on ? 'Camera: no face' : 'Motion sensors only');
+  $('#track').className = 'chip' + (mode === 'tilt' && camLive() ? ' lock' : mode === 'tilt' && cam.on ? ' warn' : '');
   gTilt.querySelector('.needle').style.bottom = (clamp(touchTilt, 0, 90) / 90 * 100) + '%'; gTilt.querySelector('.val').textContent = Math.round(touchTilt) + '°'; gTilt.setAttribute('aria-valuenow', Math.round(touchTilt));
   gZ.querySelector('.needle').style.bottom = (clamp((touchZ + 1.5) / 13.5, 0, 1) * 100) + '%'; gZ.querySelector('.val').textContent = ST.fall.toFixed(0); gZ.setAttribute('aria-valuenow', touchZ.toFixed(1));
   if (state === 'pouring' && !replay) {
-    const f = fillNow(), ph = mode === 'tilt';
-    coach(ST.Q <= 0 && pourTime < .2 ? (ph ? 'Tip the top of the phone forward until the milk reaches the spout.' : 'Raise the tilt slider until the milk reaches the spout.')
+    const f = fillNow(), ph = mode === 'tilt', help = ph && cfg.ease && !camLive();
+    coach(ph && cam.on && !camLive() && pourTime > .2 ? 'The camera has lost your face, so the jug\'s position is being guessed. <em>Keep the screen facing you, as if looking down into the cup.</em>'
+      : ST.Q <= 0 && pourTime < .2 ? (ph ? 'Tip the top of the phone forward until the milk reaches the spout.' : 'Raise the tilt slider until the milk reaches the spout.')
       : f < .5 ? (ST.w >= .5 ? 'Too close for the base. Lift the jug so the milk dives under the crema.' : 'Base: thin stream from up high, small circles to mix it in.')
       : f < .88 && artT < .3 ? (ST.w < .5 ? 'Now bring the spout right down to the surface and tip harder.' : 'Foam is floating. Keep the flow up.')
-      : f < .88 ? (pattern === 'rosetta' ? (ph && cfg.ease ? 'Wiggle side to side. The jug eases back on its own.' : 'Wiggle side to side and ease the jug back toward you.') : 'Hold steady and let the foam spread.')
-      : ph && cfg.ease ? 'Lift to thin the stream; it is carried through the pattern. Tip back upright to stop.' : 'Lift, thin the stream, and push straight through to finish.');
+      : f < .88 ? (pattern === 'rosetta' ? (help ? 'Wiggle side to side. The jug eases back on its own.' : 'Wiggle side to side and ease the jug back toward you.') : 'Hold steady and let the foam spread.')
+      : help ? 'Lift to thin the stream; it is carried through the pattern. Tip back upright to stop.' : 'Lift, thin the stream, and push straight through to finish.');
   }
 }
 function coach(html) { const el = $('#coach'); if (el.dataset.t !== html) { el.dataset.t = html; el.innerHTML = html; } }
@@ -1060,12 +1227,13 @@ function refreshUI() {
   document.body.classList.toggle('phone', mode === 'tilt' || !!replay);
   document.body.classList.toggle('view', viewOnly);
   $('#watch').hidden = !(state === 'idle') || pattern === 'free';
-  if (replay) { go.disabled = false; go.textContent = 'Stop'; coach('Claude is pouring this one by moving a simulated phone. The jug you see is only what the app worked out from that phone\'s motion sensors.'); }
+  if (replay) { go.disabled = false; go.textContent = 'Stop'; coach('Claude is pouring this one by moving a simulated phone. The jug you see is only what the app worked out from that phone\'s ' + (cam.sim ? 'front camera and motion sensors.' : 'motion sensors.')); }
   else if (state === 'idle') {
     go.disabled = false; go.textContent = 'Start pour';
-    coach(mode === 'tilt' ? 'Your phone is the jug and its top edge is the spout. Stand, hold it upright, tip the top forward to pour. Lower it in one clear move to bring the jug down; swing the top left and right to aim; wiggle for layers. <em>Lock screen rotation.</em>'
+    coach(mode === 'tilt' ? (cfg.cam ? 'Your phone is the jug and its top edge is the spout. Hold it in front of you where you can see the screen, as if looking down into a cup. The front camera watches your face to measure where the phone is, so lower it, bring it forward and back, and move it side to side just as you would a jug. Tip the top forward to pour. <em>Lock screen rotation. The picture never leaves your phone.</em>'
+        : 'Your phone is the jug and its top edge is the spout. Stand, hold it upright, tip the top forward to pour. Lower it in one clear move to bring the jug down; swing the top left and right to aim; wiggle for layers. <em>Lock screen rotation.</em>')
       : 'Drag on the cup to aim. Left slider tips the jug, right slider sets its height. High and thin dives under; low and full floats foam. <em>Keys: arrows tilt, W and S height.</em>');
-  } else if (state === 'ready') { go.disabled = false; go.textContent = 'Cancel'; coach('Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.'); }
+  } else if (state === 'ready') { go.disabled = false; go.textContent = 'Cancel'; coach('Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.' + (mode === 'tilt' && cfg.cam && !cam.on && !replay ? ' <em>The camera did not start' + (cam.err ? ' (' + cam.err + ')' : '') + ', so only the motion sensors are tracking and height will be rough.</em>' : '')); }
   else if (state === 'pouring') { go.disabled = false; go.textContent = 'Finish'; setTag(''); }
   else { go.disabled = true; go.textContent = 'Judging…'; if (state === 'settling') coach('Letting the surface settle.'); }
   lastHud = ''; dirty = true; layout();
@@ -1075,9 +1243,9 @@ document.querySelectorAll('#patterns button').forEach(b => b.addEventListener('c
   $('#sheet').hidden = true; stopAll(); refreshUI();
 }));
 document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
-function stopAll() { if (replay) { replay = null; mode = modeBefore; } state = 'idle'; viewOnly = false; setTag(''); newCup(); }
+function stopAll() { if (replay) { replay = null; mode = modeBefore; } if (cam.sim) { cam.sim = cam.on = cam.ok = false; } state = 'idle'; viewOnly = false; setTag(''); newCup(); }
 function setMode(m) {
-  stopAll(); mode = m; document.querySelectorAll('#modes button').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === m));
+  stopAll(); mode = m; if (m !== 'tilt' && cam.on) stopCamera(); if (m === 'tilt' && cfg.cam) loadDetector().catch(() => {}); document.querySelectorAll('#modes button').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === m));
   refreshUI();
 }
 go.addEventListener('click', async () => {
@@ -1090,6 +1258,10 @@ go.addEventListener('click', async () => {
     go.disabled = true;
     const ok = await startMotion();
     if (!ok) { setMode('touch'); coach('The motion sensors are not available here, so the phone cannot act as the jug. Touch controls still work. <em>On a phone, open the page at its own https address and allow motion access.</em>'); return; }
+    if (cfg.cam && !cam.on) {      // the camera is what measures where the phone is; if it cannot start, the motion sensors carry on alone
+      coach('Starting the front camera, which measures where the phone is. <em>The picture stays on this phone.</em>');
+      await Promise.race([startCamera(), new Promise(r => setTimeout(r, 9000))]);
+    }
     newCup(); state = 'ready'; uprightT = 0; return refreshUI();
   }
   newCup(); touchTilt = 0; touchZ = 8; state = 'pouring'; refreshUI();
@@ -1103,7 +1275,8 @@ function beginPour() {
 function startReplay(cmds, opt, label) {
   stopAll(); $('#sheet').hidden = true; modeBefore = mode; mode = 'tilt'; listen();
   mo.sgnAcc = 0; mo.sgn = 1; mo.a = 0; mo.b = 90; mo.g = 0; mo.gyro = 0;
-  replay = makeVPhone(cmds, opt); replay.label = label || 'Replay'; newCup(); state = 'ready'; uprightT = 0; refreshUI();
+  if (cam.on && !cam.sim) stopCamera();
+  replay = makeVPhone(cmds, opt); replay.label = label || 'Replay'; ohist.length = 0; if (opt && opt.cam) { cam.sim = cam.on = true; cam.ok = false; cam.seen = -9; } newCup(); state = 'ready'; uprightT = 0; refreshUI();
 }
 $('#watch').addEventListener('click', () => { const p = POURS[pattern]; if (p) startReplay(p.cmds, p.opt, 'Claude\'s pour'); });
 $('#again').addEventListener('click', () => { $('#sheet').hidden = true; stopAll(); refreshUI(); go.click(); });
@@ -1115,11 +1288,12 @@ $('#sensBtn').addEventListener('click', async () => { sens.hidden = false; syncC
 $('#sensClose').addEventListener('click', () => { sens.hidden = true; });
 function syncCfg() {
   $('#cfgScale').value = Math.round(cfg.scale * 100); $('#scaleVal').textContent = Math.round(cfg.scale * 100) + '%';
-  $('#cfgAuto').checked = cfg.auto; $('#cfgEase').checked = cfg.ease; $('#cfgInvX').checked = cfg.invX; $('#cfgInvY').checked = cfg.invY; $('#cfgInvZ').checked = cfg.invZ; $('#cfgRec').checked = cfg.rec;
+  $('#cfgCam').checked = cfg.cam; $('#cfgAuto').checked = cfg.auto; $('#cfgEase').checked = cfg.ease; $('#cfgInvX').checked = cfg.invX; $('#cfgInvY').checked = cfg.invY; $('#cfgInvZ').checked = cfg.invZ; $('#cfgRec').checked = cfg.rec;
   $('#copyLog').disabled = !rec.done;
 }
 $('#cfgScale').addEventListener('input', e => { cfg.scale = e.target.value / 100; $('#scaleVal').textContent = e.target.value + '%'; saveCfg(); });
-for (const [id, k] of [['cfgAuto', 'auto'], ['cfgEase', 'ease'], ['cfgInvX', 'invX'], ['cfgInvY', 'invY'], ['cfgInvZ', 'invZ'], ['cfgRec', 'rec']])
+$('#cfgCam').addEventListener('change', e => { if (!e.target.checked && cam.on && !cam.sim) stopCamera(); });
+for (const [id, k] of [['cfgCam', 'cam'], ['cfgAuto', 'auto'], ['cfgEase', 'ease'], ['cfgInvX', 'invX'], ['cfgInvY', 'invY'], ['cfgInvZ', 'invZ'], ['cfgRec', 'rec']])
   $('#' + id).addEventListener('change', e => { cfg[k] = e.target.checked; saveCfg(); });
 $('#copyLog').addEventListener('click', async () => {
   const txt = JSON.stringify({ v: 3, ua: navigator.userAgent, sgn: mo.sgn, hz: Math.round(mo.hz), cfg, cols: 't_ms,alpha,beta,gamma,ax,ay,az,gx,gy,gz,gyro,tilt,x_mm,y_mm,z_mm,Q', rows: rec.rows });
@@ -1132,18 +1306,21 @@ function sensPanel(now) {
   const f = v => (v >= 0 ? '+' : '') + v.toFixed(2), tr = mo.tr, row = (a, b) => '<li><span>' + a + '</span><span>' + b + '</span></li>';
   $('#sensRows').innerHTML = !mo.on || !mo.seen ? row('Sensors', mo.on ? 'no data yet' : 'not started')
     : row('Jug tilt', Math.round(readTilt()) + '°') + row('Spout right / back / up', tip.x.toFixed(1) + ' / ' + tip.y.toFixed(1) + ' / ' + tip.z.toFixed(1) + ' cm' + (tr && tr.up.on ? ' · moving' : ''))
+    + row('Camera', cam.on ? (camLive() ? 'locked on, face ' + Math.round(cam.dist) + ' cm away' : cam.frames ? 'on, no face in view' : 'on, waiting for pictures') + (cam.err ? ' (' + cam.err + ')' : '') : cam.err ? 'off: ' + cam.err : cam.starting ? 'starting' : 'off')
     + row('Accel side, fwd, up', f(mo.acc[0]) + ' ' + f(mo.acc[1]) + ' ' + f(mo.acc[2])) + row('Sign convention', mo.sgn < 0 ? 'inverted (iOS style)' : 'standard') + row('Sample rate', Math.round(mo.hz) + ' Hz');
   $('#copyLog').disabled = !rec.done;
 }
 
 /* ───────────── loop ───────────── */
-let last = 0, acc = 0;
+let last = 0, acc = 0, camDrawT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const el = Math.min(.1, (now - last) / 1000 || 0); last = now;
   acc += el; let n = 0; while (acc >= DT && n < 3) { advance(DT); acc -= DT; n++; } if (n === 3) acc = 0;
   if (state === 'idle' && !viewOnly) { if (mode === 'touch') readInput(el); else { tilt = mo.on && !replay ? readTilt() : 0; tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; } surfUpdate(); streamPhysics(false); lx = .5 + tip.x / SF.unit; ly = .5 + (tip.y - ST.thr) / SF.unit; }
   frameView(el); hud(); sensPanel(now);
+  const cvw = $('#camview'), showCam = cam.on && !cam.sim && mode === 'tilt'; if (cvw.hidden === showCam) cvw.hidden = !showCam;
+  if (showCam && now - camDrawT > 66) { camDrawT = now; drawCamView(cvw); }
   if (dirty) paintLiquid();
   dirty = false;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1155,11 +1332,11 @@ function start(saved) {
   if (window.ResizeObserver) new ResizeObserver(layout).observe($('#stage'));
   refreshUI(); requestAnimationFrame(frame);
 }
-window.__dp = { PRM, ST, SF, tip, cfg, mo, cam, startReplay, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
+window.__dp = { PRM, ST, SF, tip, cfg, mo, cam, startCamera, stopCamera, startReplay, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
   setPattern(p) { pattern = p; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === p)); stopAll(); refreshUI(); },
   get score() { return lastScore; },
   hash: hashD,
-  pose: () => ({ est: mo.tr && mo.raw0 && flowed && replay ? rawSpout(rot()).map((v, i) => v - mo.raw0[i]) : null, trk: mo.tr && [mo.tr.hp * 100, 0, mo.tr.up.p * 100], state, tilt, x: tip.x, y: tip.y, z: tip.z, fall: ST.fall, vol, jug, Q: ST.Q, w: ST.w, fa: ST.fa, Fr: ST.Fr, r: ST.r, vz: ST.vz, thr: ST.thr, depth: ST.depth, h: SF.h, a: SF.a, fill: fillNow(), t: clock, truth: replay && replay.truth }) };
+  pose: () => ({ est: mo.tr && mo.raw0 && flowed && replay ? fus.e.slice() : null, cam: cam.on ? (camLive() ? 2 : 1) : 0, camp: cam.ref ? cam.p.map((v, i) => v - cam.ref[i]) : null, raw: mo.raw0 && fus.r.map((v, i) => v - mo.raw0[i]), trk: mo.tr && [mo.tr.hp * 100, 0, mo.tr.up.p * 100], state, tilt, x: tip.x, y: tip.y, z: tip.z, fall: ST.fall, vol, jug, Q: ST.Q, w: ST.w, fa: ST.fa, Fr: ST.Fr, r: ST.r, vz: ST.vz, thr: ST.thr, depth: ST.depth, h: SF.h, a: SF.a, fill: fillNow(), t: clock, truth: replay && replay.truth }) };
 try { window.claude?.hot?.snapshot?.(() => ({ pattern })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 })();

@@ -53,6 +53,8 @@ body.phone #scene{cursor:default}
   font-variant-numeric:tabular-nums;pointer-events:none;text-align:right;background:rgba(6,22,26,.55);padding:7px 8px;border-radius:6px}
 #stats dt{margin:0}#stats dd{margin:0;color:var(--milk);min-width:4.6em}
 .chips{position:absolute;left:8px;top:8px;display:grid;gap:5px;justify-items:start;pointer-events:none}
+#track.lock{background:var(--milk);color:var(--ink)}#track.warn{background:var(--signal);color:var(--ink)}
+#camview{width:66px;height:88px;border-radius:6px;border:1px solid var(--line);display:block}#camview[hidden]{display:none}
 .chip{font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:5px 7px;border-radius:3px;background:rgba(6,22,26,.6);color:var(--steel-dim)}
 #foam.floats{background:var(--milk);color:var(--ink)}
 #foam.sinks{background:var(--crema);color:#fff}
@@ -124,7 +126,7 @@ footer{display:grid;gap:8px}
 
   <main id="stage">
     <canvas id="scene" aria-label="The cup and the jug. The spout tip is where you aim; the number beside the stream is its height above the milk."></canvas>
-    <div class="chips"><div class="chip" id="tag" hidden></div><div class="chip" id="foam">No flow</div><div class="chip" id="track">Touch</div></div>
+    <div class="chips"><div class="chip" id="tag" hidden></div><div class="chip" id="foam">No flow</div><div class="chip" id="track">Touch</div><canvas id="camview" width="66" height="88" hidden aria-label="What the front camera is tracking"></canvas></div>
     <dl id="stats"><dt>Tilt</dt><dd id="sTilt">0°</dd><dt>Above milk</dt><dd id="sZ">8.0 cm</dd><dt>Flow</dt><dd id="sQ">0 ml/s</dd></dl>
     <div class="gauge live" id="gTilt" tabindex="0" role="slider" aria-label="Jug tilt in degrees" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
       <div class="ticks"></div><div class="name">Tilt</div><div class="needle"></div><div class="val">0°</div>
@@ -170,8 +172,9 @@ footer{display:grid;gap:8px}
     <ul class="rows" id="sensRows"></ul>
     <div class="opts">
       <label><span style="flex:none">Movement scale <b id="scaleVal">100%</b></span><input type="range" id="cfgScale" min="50" max="250" step="10" value="100"></label>
+      <label><input type="checkbox" id="cfgCam"> Use the front camera to measure where the phone is (the picture stays on this phone)</label>
       <label><input type="checkbox" id="cfgAuto"> Set height for me (tilt and wiggle only)</label>
-      <label><input type="checkbox" id="cfgEase"> Move the jug forward and back for me (motion sensors cannot measure that)</label>
+      <label><input type="checkbox" id="cfgEase"> Without the camera, move the jug forward and back for me</label>
       <label><input type="checkbox" id="cfgInvZ"> Flip up and down</label>
       <label><input type="checkbox" id="cfgInvX"> Flip left and right</label>
       <label><input type="checkbox" id="cfgInvY"> Flip forward and back</label>

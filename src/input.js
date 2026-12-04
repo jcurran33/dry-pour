@@ -68,11 +68,14 @@ function trackStep(T, a, gyro, dt) {
   strokeStep(T.up, a[2], dt);
 }
 const mo = { on: false, seen: 0, a: 0, b: 90, g: 0, sgn: 1, sgnAcc: 0, F0: [0, 1], raw0: [0, 0, 0], tr: null, acc: [0, 0, 0], gyro: 0, hz: 60 };
-const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, p: [0, 0, 0], p0: [0, 0, 0], age: 9 };
+const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, sim: false, p: [0, 0, 0], ref: null, F: null, tcap: 0, seen: -9, n: 0, frames: 0, err: '', dist: 0 };
+const ohist = [];                             // the last half second of orientation readings, so a camera frame can be matched to the pose it was taken in
+const fus = { e: [0, 0, 0], r: [0, 0, 0], l: [0, 0, 0], h: [], camT: 0, nref: 0 };   // the blended estimate of spout travel since first flow
 const rec = { on: false, done: false, rows: [], t0: 0, n: 0 };
 let autoZ = 8, eased = 0, strike = false;
-function rot() {
-  const d = Math.PI / 180, ca = Math.cos(mo.a * d), sa = Math.sin(mo.a * d), cb = Math.cos(mo.b * d), sb = Math.sin(mo.b * d), cg = Math.cos(mo.g * d), sg = Math.sin(mo.g * d);
+const rot = () => rotOf(mo.a, mo.b, mo.g);
+function rotOf(al, be, ga) {
+  const d = Math.PI / 180, ca = Math.cos(al * d), sa = Math.sin(al * d), cb = Math.cos(be * d), sb = Math.sin(be * d), cg = Math.cos(ga * d), sg = Math.sin(ga * d);
   const X = [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg], Y = [-sa * cb, ca * cb, sb], Zc = [ca * sg + sa * sb * cg, sa * sg - ca * sb * cg, cb * cg];
   let fx = Y[0] - Zc[0], fy = Y[1] - Zc[1]; const n = Math.hypot(fx, fy) || 1;      // which way the jug faces, well defined from upright to flat
   return { X, Y, Zc, F: [fx / n, fy / n] };
@@ -80,7 +83,8 @@ function rot() {
 const readTilt = () => { const o = rot(); return clamp(Math.atan2(o.Zc[2], o.Y[2]) * 180 / Math.PI, 0, 100); };
 // the phone's long axis (toward the spout) in the user's frame: right, away, up
 const spoutAxis = o => [(o.Y[0] * mo.F0[1] - o.Y[1] * mo.F0[0]) * (cfg.invX ? -1 : 1), o.Y[0] * mo.F0[0] + o.Y[1] * mo.F0[1], o.Y[2]];
-function onOrient(e) { if (e.beta == null || (replay && e.isTrusted)) return; mo.a = e.alpha || 0; mo.b = e.beta; mo.g = e.gamma || 0; mo.seen++; }
+function onOrient(e) { if (e.beta == null || (replay && e.isTrusted)) return; mo.a = e.alpha || 0; mo.b = e.beta; mo.g = e.gamma || 0; mo.seen++;
+  ohist.push({ t: tNow(), a: mo.a, b: mo.b, g: mo.g }); if (ohist.length > 40) ohist.shift(); }
 function onMotion(e) {
   if (replay && e.isTrusted) return;
   const a = e.acceleration, gI = e.accelerationIncludingGravity, o = rot(), up = [o.X[2], o.Y[2], o.Zc[2]];
@@ -126,34 +130,65 @@ function rawSpout(o) {
 }
 function onFirstFlow() {
   if (mode !== 'tilt' || !mo.tr) return;
-  mo.raw0 = rawSpout(rot()); off.x = off.y = off.z = 0; eased = 0; strike = false; autoZ = HOME.z; cam.p0 = cam.p.slice();
+  mo.raw0 = rawSpout(rot()); off.x = off.y = off.z = 0; eased = 0; strike = false; autoZ = HOME.z;
+  fus.e = [0, 0, 0]; fus.r = mo.raw0.slice(); fus.l = [0, JUG.L * spoutAxis(rot())[1], JUG.L * spoutAxis(rot())[2]]; fus.h = []; fus.nref = 0; cam.ref = null; cam.F = mo.F0.slice(); cam.seen = -9;
 }
+// Blend: follow the motion sensors from moment to moment (they are quick), and keep pulling the result onto the camera's measurement
+// (it is slower but does not drift). Each camera sighting is compared with where the estimate was when that frame was taken.
+const camLive = () => cam.on && cam.ok && camAge() < 1.2;
+function fuse(o, dt) {
+  const r = rawSpout(o), e = fus.e, t = tNow(), fresh = cam.on && cam.ok && camAge() < .35;
+  // Without the camera the app has to guess how tipping the phone moves its top edge (it assumes the phone turns about its middle).
+  // With the camera that guess is dropped for forward and height: the camera sits at the top edge and sees where it really went,
+  // so a jug tipped about its spout, as a barista tips one, stays where it is.
+  const lev = [0, JUG.L * spoutAxis(o)[1], JUG.L * spoutAxis(o)[2]];
+  for (let i = 0; i < 3; i++) { e[i] += r[i] - fus.r[i] - (fresh ? lev[i] - fus.l[i] : 0); fus.r[i] = r[i]; fus.l[i] = lev[i]; }
+  if (fresh) {
+    let h = null; for (let i = fus.h.length - 1; i >= 0; i--) if (fus.h[i].t <= cam.tcap) { h = fus.h[i]; break; }
+    if (!h) return keep(e, t);                                   // a frame from before the pour began
+    const was = h.e;
+    // The camera's zero is settled over its first dozen sightings, not taken from one: a single frame is too jittery to anchor to.
+    if (cam.tcap !== fus.camT && fus.nref < 12) {
+      fus.nref++; if (!cam.ref) cam.ref = [0, 0, 0];
+      for (let i = 0; i < 3; i++) cam.ref[i] += (cam.p[i] - was[i] - cam.ref[i]) / fus.nref;
+    }
+    fus.camT = cam.tcap;
+    // A disagreement of a few millimetres is mostly the camera's jitter and your head moving, not the jug, and is all but ignored,
+    // so a jug held still stays still. A larger one is real movement and is taken up quickly, the faster the larger it is.
+    const tau = [1, 1, .4], dead = [.5, .5, .6], sig = [.6, .6, 1.5];
+    for (let i = 0; i < 3; i++) {
+      const er = cam.p[i] - cam.ref[i] - was[i], e2 = er * er, c = er * Math.min(.5, (1 - Math.exp(-dt / tau[i])) * e2 / (e2 + dead[i] * dead[i]) * (1 + e2 / (sig[i] * sig[i])));
+      e[i] += c; for (const q of fus.h) q.e[i] += c;
+    }
+  }
+  return keep(e, t);
+}
+function keep(e, t) { fus.h.push({ t, e: e.slice() }); if (fus.h.length > 24) fus.h.shift(); return e; }
 function readInput(dt) {
   if (mode !== 'tilt') {
     tilt = touchTilt; tip.x = ptr.x; tip.y = ptr.y + ST.thr; tip.z = Math.max(tipFloor(), touchZ); return;
   }
   const o = rot(), tr = mo.tr; tilt = readTilt();
   if (state !== 'pouring' || !tr || !flowed) { tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; return; }
-  let dx, dy, dz;
-  cam.age += dt;
-  if (cam.on && cam.ok && cam.age < .4) { dx = cam.p[0] - cam.p0[0]; dy = cam.p[1] - cam.p0[1]; dz = cam.p[2] - cam.p0[2]; }
-  else {
-    const r = rawSpout(o); dx = r[0] - mo.raw0[0]; dy = r[1] - mo.raw0[1]; dz = r[2] - mo.raw0[2];
-    // Motion sensors cannot measure the arm sliding forward or back, so in this mode the app does that part of the travel:
+  const e = fuse(o, dt); let dx = e[0], dy = e[1], dz = e[2];
+  if (!camLive()) {
+    // Without the camera, motion sensors cannot measure the arm sliding forward or back, so the app does that part of the travel:
     // it eases the jug back while a rosetta is being laid, and carries it forward through the pattern once you lift to finish.
     if (cfg.ease) {
       if (!strike && ST.fa > .3) { if (pattern === 'rosetta') { if (eased > -2.8) eased -= 1.0 * dt; } else if (eased > -1.7) eased -= 2.5 * dt; }
       if (artT > 1 && ST.Q > 0 && ST.fall > 2.2) strike = true;
       if (strike && tip.y - ST.thr > -.66 * SF.a) eased += 7 * dt;
     }
-    dy += eased;
   }
+  dy += eased;
   if (cfg.auto) { const t = fillNow() < .5 ? 7 : artT > .5 && ST.Q < 9 ? 4 : -1.5; autoZ += (t - autoZ) * (1 - Math.exp(-dt / .2)); dz = autoZ - HOME.z - off.z; }
   // like a cursor at the edge of a screen: push past a limit and the limit moves with you, so coming back responds at once
   let x = HOME.x + dx + off.x, y = HOME.y - dy + off.y, z = HOME.z + dz + off.z;
   const bx = CUP.Rr + .5; if (x < -bx) { off.x += -bx - x; x = -bx; } else if (x > bx) { off.x += bx - x; x = bx; }
   if (y < -CUP.Rr) { off.y += -CUP.Rr - y; y = -CUP.Rr; } else if (y > CUP.Rr + 3.5) { off.y += CUP.Rr + 3.5 - y; y = CUP.Rr + 3.5; }
   tip.x = x; tip.y = y;
-  const zf = tipFloor(); if (z < zf) { off.z += zf - z; z = zf; } else if (z > 13) { off.z += 13 - z; z = 13; }
+  // The spout cannot go into the milk. Pressing on down is taken up as slack (up to 2 cm) rather than thrown away, so that small
+  // wobbles in the measured height do not lift a jug you are holding firmly down at the surface.
+  const zf = tipFloor(); if (z < zf) { if (z < zf - 2) off.z += zf - 2 - z; z = zf; } else if (z > 13) { off.z += 13 - z; z = 13; }
   tip.z = z;
 }

@@ -1,0 +1,8 @@
+lower 10 cm in 0.5 s | camera + sensors | app reads, as the hand stops:  -9.1  -9.7  -9.8  -9.7 (mean -9.6) | 1.5 s later:  -8.6  -9.0  -8.9  -8.7 (mean -8.8)
+lower 10 cm in 0.5 s | sensors alone    | app reads, as the hand stops:  -9.9  -9.8  -9.4 -10.6 (mean -9.9) | 1.5 s later:  -9.8  -9.7  -9.8 -10.4 (mean -9.9)
+lower 10 cm in 1.5 s | camera + sensors | app reads, as the hand stops:  -8.0  -7.5  -8.4  -8.5 (mean -8.1) | 1.5 s later:  -9.5  -9.1  -8.9  -9.0 (mean -9.1)
+lower 10 cm in 1.5 s | sensors alone    | app reads, as the hand stops:  -9.1  -5.9  -6.0 -10.3 (mean -7.8) | 1.5 s later:  -9.5 -11.3 -10.8 -11.6 (mean -10.8)
+lower 10 cm in 3   s | camera + sensors | app reads, as the hand stops:  -9.4  -9.1  -8.8  -8.7 (mean -9.0) | 1.5 s later:  -9.6  -9.0 -10.0  -9.6 (mean -9.6)
+lower 10 cm in 3   s | sensors alone    | app reads, as the hand stops:  -0.1  -0.1  -0.1  -0.1 (mean -0.1) | 1.5 s later:  -0.1  -0.1  -0.1  -0.2 (mean -0.1)
+lower 10 cm in 6   s | camera + sensors | app reads, as the hand stops:  -9.2  -8.9  -9.6  -8.8 (mean -9.1) | 1.5 s later:  -8.3  -8.3  -9.5  -8.8 (mean -8.7)
+lower 10 cm in 6   s | sensors alone    | app reads, as the hand stops:  -0.2  -0.1  -0.1  -0.2 (mean -0.1) | 1.5 s later:  -0.1  -0.1  -0.1  -0.2 (mean -0.1)

@@ -1,7 +1,6 @@
-heart det1 seed=1
-heart det2 seed=1
-rosetta det1 seed=1
-rosetta det2 seed=1
+heart det1
+heart det2
+heart s1 seed=1
 heart s2 seed=2
 heart s3 seed=3
 heart s4 seed=4
@@ -9,6 +8,22 @@ heart s5 seed=5
 heart s6 seed=6
 heart s7 seed=7
 heart s8 seed=8
+heart n2a seed=11 noise=2
+heart n2b seed=12 noise=2
+heart ios ios=1
+heart sway2 sway=1
+heart lenswide lens=1.15
+heart lensnarrow lens=0.9
+heart drop30 drop=0.3
+heart fps15 camfps=15
+heart nocam cam=0
+heart_sensors_only s1 seed=1
+heart_sensors_only s2 seed=2
+heart_sensors_only s3 seed=3
+heart_sensors_only s4 seed=4
+rosetta det1
+rosetta det2
+rosetta s1 seed=1
 rosetta s2 seed=2
 rosetta s3 seed=3
 rosetta s4 seed=4
@@ -16,13 +31,20 @@ rosetta s5 seed=5
 rosetta s6 seed=6
 rosetta s7 seed=7
 rosetta s8 seed=8
-heart n2a seed=11 noise=2
-heart n2b seed=12 noise=2
 rosetta n2a seed=11 noise=2
 rosetta n2b seed=12 noise=2
-heart ios seed=1 ios=1
-rosetta ios seed=1 ios=1
-ctl_heart_never_lowered c seed=1
-ctl_rosetta_no_wiggle c seed=1
-ctl_heart_never_tilted_past_40 c seed=1
-ctl_heart_no_lift_and_cut c seed=1
+rosetta ios ios=1
+rosetta sway2 sway=1
+rosetta lenswide lens=1.15
+rosetta lensnarrow lens=0.9
+rosetta drop30 drop=0.3
+rosetta fps15 camfps=15
+rosetta nocam cam=0
+rosetta_sensors_only s1 seed=1
+rosetta_sensors_only s2 seed=2
+rosetta_sensors_only s3 seed=3
+rosetta_sensors_only s4 seed=4
+ctl_heart_never_lowered c
+ctl_heart_never_tilted_past_40 c
+ctl_heart_no_lift_and_cut c
+ctl_rosetta_no_wiggle c
