@@ -9,8 +9,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
-  /* Layout: one-screen bar bench. The cup is the hero, the tilt scale sits on the left edge
-     like a spirit level, and the judge's score sheet slides over the bench when the pour ends.
+  /* Layout: one-screen bar bench. Side-on view on top shows the jug in space (height, tilt, stream, plunge),
+     the cup from above sits below it, and the judge's score sheet slides over the bench when the pour ends.
      Single theme by choice: a dark petrol bench so crema and milk carry the colour. */
   --bench:#0d2a30;
   --bench-hi:#16424a;
@@ -20,6 +20,7 @@
   --crema:#c27b36;
   --ink:#1b1410;
   --line:rgba(198,209,212,.22);
+  --signal:#ffb347;
   --display:'Bricolage Grotesque','Avenir Next Condensed','Trebuchet MS',sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
   color-scheme:dark;
@@ -27,24 +28,38 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{
-  background:radial-gradient(120% 80% at 50% 38%,var(--bench-hi) 0%,var(--bench) 62%,#08191d 100%) var(--bench);
+  background:radial-gradient(120% 80% at 50% 45%,var(--bench-hi) 0%,var(--bench) 62%,#08191d 100%) var(--bench);
   color:var(--milk);font-family:var(--display);font-size:16px;line-height:1.35;
   overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
 }
-#app{position:relative;height:100%;max-width:560px;margin:0 auto;padding:14px 16px 16px;
-  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px}
+#app{position:relative;height:100%;max-width:560px;margin:0 auto;padding:12px 16px 14px;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
 
-header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
-h1{margin:0;font-weight:800;font-size:30px;line-height:.9;letter-spacing:-.035em;font-variation-settings:'opsz' 96}
-h1 small{display:block;margin-top:6px;font:400 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--steel-dim)}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-weight:800;font-size:26px;line-height:.9;letter-spacing:-.035em;font-variation-settings:'opsz' 96}
+h1 small{display:block;margin-top:5px;font:400 10px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--steel-dim)}
 
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;background:rgba(0,0,0,.18)}
 .seg button{appearance:none;border:0;background:none;color:var(--steel);font:600 14px/1 var(--display);
-  padding:9px 13px;border-radius:999px;cursor:pointer}
+  padding:8px 12px;border-radius:999px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--milk);color:var(--ink)}
-.seg button:focus-visible,.btn:focus-visible,#gauge:focus-visible{outline:2px solid var(--milk);outline-offset:2px}
+.seg button:focus-visible,.btn:focus-visible,.gauge:focus-visible{outline:2px solid var(--milk);outline-offset:2px}
 
-#stage{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;min-height:0;touch-action:none}
+#stage{display:grid;grid-template-rows:minmax(112px,33%) minmax(0,1fr);gap:8px;min-height:0;touch-action:none}
+#sidewrap{position:relative;min-height:0;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.2);overflow:hidden}
+#side{display:block;width:100%;height:100%}
+#stats{position:absolute;right:8px;top:7px;margin:0;display:grid;grid-template-columns:auto auto;gap:3px 8px;
+  font:500 11px/1.1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--steel-dim);
+  font-variant-numeric:tabular-nums;pointer-events:none;text-align:right}
+#stats dt{margin:0}#stats dd{margin:0;color:var(--milk);min-width:5.2em}
+#foam{position:absolute;right:8px;bottom:7px;font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
+  padding:5px 7px;border-radius:3px;background:rgba(0,0,0,.35);color:var(--steel-dim);pointer-events:none}
+#foam.floats{background:var(--milk);color:var(--ink)}
+#foam.sinks{background:var(--crema);color:#fff}
+
+#topview{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:8px;min-height:0}
+#topview.tilt{grid-template-columns:minmax(0,1fr)}
+#topview.tilt .gauge{display:none}
 #cupwrap{position:relative;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
 #cup{display:block;touch-action:none;cursor:crosshair}
 #readout{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;
@@ -55,49 +70,49 @@ h1 small{display:block;margin-top:6px;font:400 11px/1 var(--mono);letter-spacing
   color:var(--ink);background:var(--milk);padding:5px 7px;border-radius:3px;pointer-events:none}
 #tag[hidden]{display:none}
 
-/* tilt scale */
-#gauge{position:relative;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.25);
+/* touch-mode sliders: jug tilt on the left, spout height on the right */
+.gauge{position:relative;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.25);
   touch-action:none;overflow:hidden;min-height:0}
-#gauge.live{cursor:ns-resize;border-color:var(--steel-dim)}
-#gauge .zone{position:absolute;left:0;right:0}
-#gauge .sink{background:repeating-linear-gradient(135deg,rgba(194,123,54,.55) 0 4px,rgba(194,123,54,.28) 4px 8px)}
-#gauge .float{background:rgba(246,238,223,.82)}
-#gauge .zone span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  writing-mode:vertical-rl;transform:rotate(180deg);font:500 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;overflow:hidden}
-#gauge .sink span{color:var(--milk)}
-#gauge .float span{color:var(--ink)}
-#gauge .ticks{position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 calc(10% - 1px),var(--line) calc(10% - 1px) 10%)}
-#gauge .needle{position:absolute;left:-1px;right:-1px;height:3px;margin-bottom:-1.5px;background:#ffb347;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
-#gauge .deg{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:500 12px/1 var(--mono);
+.gauge.live{cursor:ns-resize;border-color:var(--steel-dim)}
+.gauge .ticks{position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 calc(10% - 1px),var(--line) calc(10% - 1px) 10%)}
+.gauge .needle{position:absolute;left:-1px;right:-1px;height:3px;margin-bottom:-1.5px;background:var(--signal);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+.gauge .name{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);
+  font:500 9px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--steel-dim)}
+.gauge .val{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:500 11px/1 var(--mono);
   font-variant-numeric:tabular-nums;color:var(--milk);text-shadow:0 1px 2px #000}
 
-footer{display:grid;gap:10px}
-#coach{margin:0;min-height:2.7em;font-size:17px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+footer{display:grid;gap:8px}
+#coach{margin:0;min-height:2.7em;font-size:16px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
 #coach em{font-style:normal;color:var(--steel-dim);font-weight:400}
-.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.btn{appearance:none;border:0;border-radius:999px;background:#ffb347;color:var(--ink);
-  font:800 17px/1 var(--display);letter-spacing:-.01em;padding:15px 24px;cursor:pointer;flex:1 1 auto;min-width:150px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.btn{appearance:none;border:0;border-radius:999px;background:var(--signal);color:var(--ink);
+  font:800 17px/1 var(--display);letter-spacing:-.01em;padding:14px 22px;cursor:pointer;flex:1 1 auto;min-width:120px}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.quiet{background:none;color:var(--ink);border:1.5px solid var(--ink);flex:0 1 auto;min-width:0}
+.btn.ghost{background:none;color:var(--steel);border:1px solid var(--line);flex:0 0 auto;min-width:0;font-weight:600;font-size:14px;padding:11px 14px}
 
-/* judge's score sheet: the one loud surface */
-#sheet{position:absolute;left:8px;right:8px;bottom:8px;max-height:calc(100% - 16px);overflow:auto;
+/* judge's score sheet and the sensor panel share the one loud surface */
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;max-height:calc(100% - 16px);overflow:auto;
   background:var(--milk);color:var(--ink);border-radius:14px;padding:18px 18px 16px;
   box-shadow:0 18px 60px rgba(0,0,0,.55);display:grid;gap:14px;
-  transform:translateY(0);transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s}
-#sheet[hidden]{display:grid;visibility:hidden;transform:translateY(24px);opacity:0;pointer-events:none}
-#sheet .top{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+  transform:translateY(0);transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s;-webkit-user-select:text;user-select:text}
+.sheet[hidden]{display:grid;visibility:hidden;transform:translateY(24px);opacity:0;pointer-events:none}
+.sheet .top{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
 #served{width:104px;height:104px;border-radius:50%;background:#0d2a30}
-#sheet h2{margin:0;font:500 11px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.65}
+.sheet h2{margin:0;font:500 11px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.65}
 #total{font-weight:800;font-size:76px;line-height:.82;letter-spacing:-.05em;font-variation-settings:'opsz' 96;font-variant-numeric:tabular-nums}
 #total sub{font:500 14px/1 var(--mono);letter-spacing:0;vertical-align:baseline;opacity:.6;margin-left:4px}
 #verdict{margin:6px 0 0;font-weight:600;font-size:17px}
-#rows{margin:0;padding:0;list-style:none;font:400 13px/1.2 var(--mono);font-variant-numeric:tabular-nums;border-top:1.5px solid var(--ink)}
-#rows li{display:grid;grid-template-columns:1fr auto;gap:10px;padding:8px 0;border-bottom:1px dashed rgba(27,20,16,.35)}
-#rows li i{font-style:normal;opacity:.6}
-#sheet .note{margin:0;font:400 11px/1.4 var(--mono);opacity:.65}
-@media (prefers-reduced-motion:reduce){#sheet{transition:none}}
-@media (max-height:620px){h1{font-size:24px}#coach{font-size:15px}.btn{padding:12px 20px}}
+.rows{margin:0;padding:0;list-style:none;font:400 13px/1.2 var(--mono);font-variant-numeric:tabular-nums;border-top:1.5px solid var(--ink)}
+.rows li{display:grid;grid-template-columns:1fr auto;gap:10px;padding:8px 0;border-bottom:1px dashed rgba(27,20,16,.35)}
+.rows li i{font-style:normal;opacity:.6}
+.sheet .note{margin:0;font:400 11px/1.45 var(--mono);opacity:.7}
+.sheet label{display:flex;gap:10px;align-items:center;font:400 13px/1.2 var(--mono)}
+.sheet input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);flex:none}
+.sheet input[type=range]{flex:1;accent-color:var(--ink);min-width:0}
+.sheet .opts{display:grid;gap:10px}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+@media (max-height:640px){h1{font-size:22px}#coach{font-size:14px}.btn{padding:11px 18px}}
 </style>
 </head>
 <body>
@@ -112,17 +127,23 @@ footer{display:grid;gap:10px}
   </header>
 
   <main id="stage">
-    <div id="gauge" tabindex="0" role="slider" aria-label="Jug tilt in degrees" aria-valuemin="0" aria-valuemax="50" aria-valuenow="0">
-      <div class="ticks"></div>
-      <div class="zone sink"><span>sinks</span></div>
-      <div class="zone float"><span>floats</span></div>
-      <div class="needle"></div>
-      <div class="deg" id="deg">0°</div>
+    <div id="sidewrap">
+      <canvas id="side" aria-label="Side view: jug height, tilt and stream over the cup"></canvas>
+      <dl id="stats"><dt>Tilt</dt><dd id="sTilt">0°</dd><dt>Height</dt><dd id="sZ">8.0 cm</dd><dt>Flow</dt><dd id="sQ">0 ml/s</dd></dl>
+      <div id="foam">No flow</div>
     </div>
-    <div id="cupwrap">
-      <canvas id="cup"></canvas>
-      <div id="tag" hidden>Demo pour</div>
-      <div id="readout"><span>Cup <b id="rCup">35%</b></span><span>Jug <b id="rJug">100%</b></span></div>
+    <div id="topview">
+      <div class="gauge" id="gTilt" tabindex="0" role="slider" aria-label="Jug tilt in degrees" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
+        <div class="ticks"></div><div class="name">Tilt</div><div class="needle"></div><div class="val">0°</div>
+      </div>
+      <div id="cupwrap">
+        <canvas id="cup"></canvas>
+        <div id="tag" hidden>Demo pour</div>
+        <div id="readout"><span>Cup <b id="rCup">25%</b></span><span>Jug <b id="rJug">230 ml</b></span></div>
+      </div>
+      <div class="gauge" id="gZ" tabindex="0" role="slider" aria-label="Spout height above the cup in centimetres" aria-valuemin="0" aria-valuemax="14" aria-valuenow="8">
+        <div class="ticks"></div><div class="name">Height</div><div class="needle"></div><div class="val">8</div>
+      </div>
     </div>
   </main>
 
@@ -131,13 +152,14 @@ footer{display:grid;gap:10px}
     <div class="row">
       <div class="seg" id="modes" role="group" aria-label="Controls">
         <button type="button" data-m="touch" aria-pressed="true">Touch</button>
-        <button type="button" data-m="tilt" aria-pressed="false">Tilt phone</button>
+        <button type="button" data-m="tilt" aria-pressed="false">Phone</button>
       </div>
+      <button type="button" class="btn ghost" id="sensBtn">Sensors</button>
       <button type="button" class="btn" id="go">Start pour</button>
     </div>
   </footer>
 
-  <section id="sheet" hidden aria-live="polite">
+  <section class="sheet" id="sheet" hidden aria-live="polite">
     <div class="top">
       <canvas id="served" width="208" height="208" aria-label="Your cup as served"></canvas>
       <div>
@@ -146,11 +168,29 @@ footer{display:grid;gap:10px}
         <p id="verdict"></p>
       </div>
     </div>
-    <ul id="rows"></ul>
+    <ul class="rows" id="rows"></ul>
     <p class="note" id="note"></p>
     <div class="row">
       <button type="button" class="btn quiet" id="look">Look at cup</button>
       <button type="button" class="btn" id="again" style="background:var(--ink);color:var(--milk)">Pour again</button>
+    </div>
+  </section>
+
+  <section class="sheet" id="sens" hidden>
+    <h2>Motion sensors</h2>
+    <ul class="rows" id="sensRows"></ul>
+    <div class="opts">
+      <label><span style="flex:none">Movement scale <b id="scaleVal">100%</b></span><input type="range" id="cfgScale" min="50" max="250" step="10" value="100"></label>
+      <label><input type="checkbox" id="cfgAuto"> Set height for me (tilt and wiggle only)</label>
+      <label><input type="checkbox" id="cfgInvZ"> Flip up and down</label>
+      <label><input type="checkbox" id="cfgInvX"> Flip left and right</label>
+      <label><input type="checkbox" id="cfgInvY"> Flip forward and back</label>
+      <label><input type="checkbox" id="cfgRec"> Record sensors during the next pour</label>
+    </div>
+    <p class="note" id="sensNote">If the jug on screen moves the wrong way, flip that direction here. To help tune it, record a pour, then copy the log and paste it back to Claude.</p>
+    <div class="row">
+      <button type="button" class="btn quiet" id="copyLog" disabled>Copy sensor log</button>
+      <button type="button" class="btn" id="sensClose" style="background:var(--ink);color:var(--milk)">Done</button>
     </div>
   </section>
 </div>
@@ -161,10 +201,11 @@ footer{display:grid;gap:10px}
 const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * clamp(t, 0, 1);
 
 /* ───────────── fluid: MAC-grid stable fluids, top-down view of the cup surface ───────────── */
 const NV = 96, ND = 288, H = 1 / NV, H2 = H * H, CX = .5, CY = .5, CR = .48, RIN = CR - .6 / ND;
-const PRM = { S: .15, fwd: 4, dragSink: .7, dragFloat: .3, dragRate: 28, damp: 2, iters: 24, ks: .2, sref: .0015, rw0: .012, rw1: .02, dsig: .05, foldAmp: .016, foldBand: .7, pivot: .5 };
+const PRM = { S: .12, fwd: 4, dragSink: .7, dragFloat: .3, dragRate: 28, damp: 2, iters: 24, ks: .2, sref: .0015, rw0: .012, rw1: .02, dsig: .05, foldAmp: .016, foldBand: .7, pivot: .5 };
 
 const fluid = new Uint8Array(NV * NV);
 let U = new Float32Array((NV + 1) * NV), U2 = new Float32Array((NV + 1) * NV);
@@ -349,71 +390,110 @@ function resetCup() {
   simEnergy = 0; wamp = 0; fcx = fcy = .5;
 }
 
-/* ───────────── game state ───────────── */
-const FILL0 = .35, FILLRATE = .11, FT = .42, AMAX = 50, SPAN = 18, DT = 1 / 60;
-let pattern = 'heart', mode = 'touch', state = 'idle';
-let fill = FILL0, angle = 0, flow = 0, fa = 0, clock = 0, restT = 0;
-let sx = .5, sy = .58, tx = .5, ty = .58, svx = 0, svy = 0;
-let demo = null, dirty = true;
-const best = {};
-try { Object.assign(best, JSON.parse(localStorage.getItem('drypour.best') || '{}')); } catch (e) {}
-
-const jugLevel = () => 1 - .75 * (fill - FILL0) / (1 - FILL0);
-const startAngle = () => 8 + 12 * (1 - jugLevel());
-const flowFromAngle = a => clamp((a - startAngle()) / SPAN, 0, 1);
-// foam only floats when the pour is fast, and mostly once the cup is past half
-const floatFrom = f => clamp((f - FT) / (1 - FT), 0, 1) * (.2 + .8 * sstep(.44, .58, fill));
-
-function advance(dt) {
-  let f = 0;
-  if (state === 'demo') {
-    const s = demo.fn(clock);
-    if (s.done) { state = 'idle'; flow = 0; fa = 0; angle = 0; setTag('Demo pour'); refreshUI(); return; }
-    tx = s.x; ty = s.y; f = s.flow; angle = f > 0 ? startAngle() + f * SPAN : 0;
-  } else if (state === 'pouring') {
-    readInput();
-    f = flowFromAngle(angle);
-  }
-  const k = 1 - Math.exp(-dt / .035), nx = sx + (tx - sx) * k, ny = sy + (ty - sy) * k;
-  svx = clamp((nx - sx) / dt, -3, 3); svy = clamp((ny - sy) / dt, -3, 3); sx = nx; sy = ny;
-  flow = f; fa = floatFrom(f);
-  if (flow > 0 || simEnergy > 1e-9) { simStep(dt, sx, sy, svx, svy, flow, fa); dirty = true; }
-  if (flow > 0) fill = Math.min(1, fill + flow * FILLRATE * dt);
-  clock += dt;
-  if (state === 'pouring') {
-    restT = flow > 0 ? 0 : restT + dt;
-    if (fill >= 1 || (fill > .75 && restT > 1.6)) finish();
-  } else if (state === 'settling') {
-    restT += dt; if (restT > .9) showScore();
-  }
+/* ───────────── jug, stream and plunge physics (cm, ml, s) ─────────────
+   Jug: a 350 ml pitcher. Milk spills once its level surface reaches the spout lip, and the lip behaves as a small weir
+   (flow grows with head^1.5), so flow depends on tilt and on how much milk is left, and you have to keep tipping.
+   Stream: free fall from the spout, v = sqrt(v0^2 + 2 g fall); it thins as it speeds up.
+   Plunge: the foam is lighter than the coffee, so the stream entering the cup is a negatively buoyant jet (a "fountain").
+   Its densimetric Froude number Fr = v / sqrt(g' r) sets how deep it dives (Turner's scaling, depth ~ r Fr).
+   High, thin streams dive and mix (brown); low, full streams turn round near the surface and the foam floats (white). */
+const CUP_ML = 180, ESP_ML = 45, JUG_ML = 230, UNIT = 9, GR = 981, GP = 200, FRC = 11, QREF = 20, DT = 1 / 60;
+const JUG = { w: 7.4, h: 9.2, b: 5.8, spout: 1.5, L: 7.5 }, CUPR = 4.3, CUPD = 5.2;
+const rad = d => clamp(d, 0, 89) * Math.PI / 180;
+const jugDs = (tilt, ml) => { const tn = Math.tan(rad(tilt)), d0 = ml / (JUG.b * JUG.w); return d0 >= JUG.w / 2 * tn ? d0 + JUG.w / 2 * tn : Math.sqrt(2 * ml / JUG.b * tn); };
+const jugHead = (tilt, ml) => (jugDs(tilt, ml) - JUG.h) * Math.cos(rad(tilt));
+function plunge(Q, v0, fall) {
+  const v = Math.sqrt(v0 * v0 + 2 * GR * fall), r = Math.sqrt(Q / (Math.PI * v)), Fr = v / Math.sqrt(GP * r);
+  return { v, r, Fr, w: 1 / (1 + Math.pow(Fr / FRC, 4)) };
 }
 
-/* demo pours double as the reference for each pattern */
-const lerp = (a, b, t) => a + (b - a) * clamp(t, 0, 1);
-const scripts = {
-  heart(t) {
-    if (t < 4.6) return { x: .5 + .05 * Math.cos(t * 2.4), y: .54 + .05 * Math.sin(t * 2.4), flow: .38 };
-    if (t < 5.0) return { x: .5, y: lerp(.54, .64, (t - 4.6) / .4), flow: lerp(.38, 1, (t - 4.6) / .4) };
-    if (t < 7.4) return { x: .5, y: .64, flow: 1 };
-    if (t < 7.8) return { x: .5, y: lerp(.64, .7, (t - 7.4) / .4), flow: lerp(1, .3, (t - 7.4) / .15) };
-    if (t < 8.5) { const q = (t - 7.8) / .7; return { x: .5, y: lerp(.7, .2, q), flow: lerp(.3, .06, (q - .55) / .45) }; }
-    return { done: true };
-  },
-  rosetta(t) {
-    if (t < 4.6) return { x: .5 + .05 * Math.cos(t * 2.4), y: .5 + .05 * Math.sin(t * 2.4), flow: .38 };
-    if (t < 5.0) return { x: .5, y: lerp(.5, .45, (t - 4.6) / .4), flow: lerp(.38, .9, (t - 4.6) / .4) };
-    if (t < 5.7) return { x: .5, y: .45, flow: .9 };
-    if (t < 8.4) { const q = (t - 5.7) / 2.7; return { x: .5 + lerp(.07, .04, q) * Math.sin((t - 5.7) * 2 * Math.PI * 2), y: lerp(.45, .76, q), flow: .9 }; }
-    if (t < 8.7) return { x: .5, y: lerp(.76, .8, (t - 8.4) / .3), flow: lerp(.9, .3, (t - 8.4) / .15) };
-    if (t < 9.4) { const q = (t - 8.7) / .7; return { x: .5, y: lerp(.8, .2, q), flow: lerp(.3, .06, (q - .55) / .45) }; }
-    return { done: true };
-  }
-};
-scripts.free = scripts.heart;
+/* ───────────── game state ───────────── */
+let pattern = 'heart', mode = 'touch', state = 'idle';
+let vol = ESP_ML, jug = JUG_ML, tilt = 0, px = .5, py = .6, pz = 8, clock = 0, restT = 0, uprightT = 0, pourTime = 0, artT = 0, backAway = 0;
+let lx = .5, ly = .58, svx = 0, svy = 0, demo = null, dirty = true;
+const ST = { Q: 0, v0: 0, fall: 0, v: 0, r: 0, Fr: 0, w: 0, fa: 0, depth: 0, drift: 0 };
+const best = {}, cfg = { scale: 1, auto: false, invX: false, invY: false, invZ: false, rec: false };
+try { Object.assign(best, JSON.parse(localStorage.getItem('drypour.best2') || '{}')); Object.assign(cfg, JSON.parse(localStorage.getItem('drypour.cfg') || '{}')); cfg.rec = false; } catch (e) {}
+const saveCfg = () => { try { localStorage.setItem('drypour.cfg', JSON.stringify(cfg)); } catch (e) {} };
 
-function newCup() { resetCup(); fill = FILL0; flow = 0; fa = 0; angle = 0; clock = 0; restT = 0; sx = tx = .5; sy = ty = .58; svx = svy = 0; dirty = true; }
-function startDemo() { newCup(); demo = { fn: scripts[pattern] }; state = 'demo'; setTag('Demo pour'); refreshUI(); }
-function finish() { state = 'settling'; restT = 0; flow = 0; angle = mode === 'touch' ? 0 : angle; refreshUI(); }
+const fillNow = () => vol / CUP_ML;
+const gapNow = () => 3.5 * (1 - Math.sqrt(Math.min(1, fillNow())));      // rim down to the surface, with the cup tipped toward the jug as baristas do
+const mixNow = () => sstep(0, .72, (vol - ESP_ML) / vol);
+
+function streamPhysics(pouring) {
+  let Q = 0, h = 0;
+  if (pouring && jug > 4) { h = jugHead(tilt, jug); if (h > 0) Q = Math.min(55, 17.7 * JUG.spout * Math.pow(h, 1.5)); }
+  ST.Q = Q; ST.fall = Math.max(.05, pz + gapNow());
+  if (Q <= 0) { ST.fa = ST.w = ST.depth = ST.drift = 0; return; }
+  const v0 = Math.max(8, .6 * Math.sqrt(2 * GR * h)), p = plunge(Q, v0, ST.fall);
+  ST.v0 = v0; ST.v = p.v; ST.r = p.r; ST.Fr = p.Fr; ST.w = p.w;
+  ST.drift = .85 * v0 * (-.4 * v0 + Math.sqrt(.16 * v0 * v0 + 2 * GR * ST.fall)) / GR;
+  ST.depth = Math.min(CUPD - gapNow() - .2, 1.3 * p.r * p.Fr);
+  ST.fa = sstep(.3, .7, p.w) * clamp(Q / QREF, 0, 1.2);
+}
+// highest spout height at which this much flow still floats
+function floatCeiling(Q) {
+  const g = gapNow(), v0 = 20; let z = -1;
+  for (let h = 0; h <= 12; h += .25) { if (plunge(Q, v0, Math.max(.05, h + g)).w >= .5) z = h; else break; }
+  return z;
+}
+
+function advance(dt) {
+  if (state === 'demo') {
+    const s = demo(clock);
+    if (s.done) { state = 'idle'; tilt = 0; setTag('Demo pour'); refreshUI(); }
+    else {                                                   // the demo holds a flow by tipping the same jug you do
+      let rate = s.q <= 0 ? -120 : clamp((s.q - ST.Q) * 5, -90, 90); if (s.q > 0 && ST.Q <= 0) rate = 150;
+      tilt = clamp(tilt + rate * dt, 0, 88); pz = s.z; px = s.x; py = s.y + ST.drift / UNIT;
+    }
+  } else if (state === 'pouring' || state === 'ready') readInput(dt);
+  const pouring = state === 'pouring' || state === 'demo';
+  streamPhysics(pouring);
+  let tx = px, ty = py - ST.drift / UNIT;
+  const dd = Math.hypot(tx - .5, ty - .5), m = CR - .03; if (dd > m) { tx = .5 + (tx - .5) * m / dd; ty = .5 + (ty - .5) * m / dd; }
+  const k = 1 - Math.exp(-dt / .035), nx = lx + (tx - lx) * k, ny = ly + (ty - ly) * k;
+  svx = clamp((nx - lx) / dt, -3, 3); svy = clamp((ny - ly) / dt, -3, 3); lx = nx; ly = ny;
+  const flowN = clamp(ST.Q / QREF, 0, 1.25);
+  if (flowN > 0 || simEnergy > 1e-9) { simStep(dt, lx, ly, svx, svy, flowN, ST.fa); dirty = true; }
+  if (ST.Q > 0) { vol = Math.min(CUP_ML, vol + ST.Q * dt); jug = Math.max(0, jug - ST.Q * dt); pourTime += dt; if (ST.fa > .4) artT += dt; }
+  clock += dt;
+  if (state === 'ready') { uprightT = tilt < 28 && mo.gyro < 90 ? uprightT + dt : 0; if (uprightT > .6) beginPour(); }
+  else if (state === 'pouring') {
+    restT = ST.Q > 0 ? 0 : restT + dt;
+    if (vol >= CUP_ML - .5 || (fillNow() > .6 && restT > 1.4)) finish();
+  } else if (state === 'settling') { restT += dt; if (restT > .9) showScore(); }
+}
+
+/* demo pours: the reference for each pattern, poured with the same physics */
+function makeDemo(kind) {
+  let ph = 0, t0 = 0, y0 = .64; const f1 = kind === 'rosetta' ? .5 : .55, f2 = .9;
+  return t => {
+    const f = fillNow(), u = t - t0;
+    if (ph === 0) {                                                   // base: high and thin, small circles
+      if (f >= f1) { ph = 1; t0 = t; }
+      return { x: .5 + .05 * Math.cos(t * 2.4), y: .54 + .05 * Math.sin(t * 2.4), z: 7, q: 9 };
+    }
+    if (ph === 1) {                                                   // drop to the surface, open up the flow
+      if (f >= f2) { ph = 2; t0 = t; return { x: .5, y: y0, z: .3, q: 6 }; }
+      const z = lerp(7, .3, u / .35);
+      if (kind !== 'rosetta') { y0 = .64; return { x: .5, y: lerp(.56, .64, u / .35), z, q: 20 }; }
+      const g = (f - f1) / (f2 - f1), go = sstep(.12, .2, g);
+      y0 = lerp(.45, .76, (g - .12) / .88);
+      return { x: .5 + go * lerp(.07, .04, g) * Math.sin(u * 2 * Math.PI * 2), y: y0, z, q: 18 };
+    }
+    if (u < .4) return { x: .5, y: lerp(y0, y0 + .02, u / .4), z: lerp(.3, 5, u / .3), q: 6 };       // lift and thin the stream
+    if (u < 1.1) { const s = (u - .4) / .7; return { x: .5, y: lerp(y0 + .02, .2, s), z: 5, q: lerp(6, 1.2, (s - .55) / .45) }; }   // strike through
+    if (u < 1.5) return { x: .5, y: .2, z: 5, q: 0 };
+    return { done: true };
+  };
+}
+
+function newCup() {
+  resetCup(); vol = ESP_ML; jug = JUG_ML; tilt = 0; px = lx = .5; py = .6; ly = .58; pz = 8; svx = svy = 0;
+  clock = restT = uprightT = pourTime = artT = backAway = 0; ST.Q = ST.fa = ST.w = ST.depth = ST.drift = 0; dirty = true;
+}
+function startDemo() { newCup(); demo = makeDemo(pattern === 'free' ? 'heart' : pattern); state = 'demo'; setTag('Demo pour'); refreshUI(); }
+function finish() { state = 'settling'; restT = 0; if (rec.on) { rec.on = false; rec.done = true; } refreshUI(); }
 
 /* ───────────── scoring ───────────── */
 const HEART = (() => {            // heart with its point toward the far side of the cup, as it lands while pouring
@@ -488,7 +568,7 @@ function showScore() {
   $('#total').firstChild.nodeValue = r.total;
   $('#verdict').textContent = r.total >= 90 ? 'Throwdown ready.' : r.total >= 75 ? 'Café quality.' : r.total >= 55 ? 'Recognisable. Keep going.' : r.total >= 30 ? 'Abstract.' : 'That one is a flat white.';
   $('#rows').innerHTML = r.rows.map(x => `<li><span>${x[0]}</span><span>${x[1]}<i> / ${x[2]}</i></span></li>`).join('');
-  $('#note').textContent = (isBest ? 'New personal best. ' : 'Personal best ' + prev + '. ') + 'Cup shown turned to face the drinker.';
+  $('#note').textContent = (isBest ? 'New personal best. ' : 'Personal best ' + prev + '. ') + 'Cup shown turned to face the drinker. Poured ' + Math.round(vol - ESP_ML) + ' ml in ' + pourTime.toFixed(1) + ' s.';
   const sc = $('#served').getContext('2d'); drawScene(sc, 208, { served: true });
   $('#sheet').hidden = false; refreshUI();
 }
@@ -501,7 +581,7 @@ let S = 300, dpr = 1;
 const geo = s => ({ cx: s * .47, cy: s * .485, Ro: s * .43, Ri: s * .43 * .9, sc: s * .43 * .9 / CR });
 
 function paintLiquid() {
-  const px = limg.data, mix = sstep(FILL0, .9, fill);
+  const px = limg.data, mix = mixNow();
   const d0r = 70 + 62 * mix, d0g = 33 + 50 * mix, d0b = 14 + 36 * mix;       // dark crema → latte tan as milk mixes in
   const d1r = 186 + 26 * mix, d1g = 114 + 44 * mix, d1b = 52 + 52 * mix;
   for (let n = 0; n < dyeList.length; n++) {
@@ -549,55 +629,129 @@ function drawScene(c, s, o) {
     c.stroke(); c.restore();
   }
   if (o.stream) {
-    const x = ux(sx), y = uy(sy);
-    if (flow > 0) {
-      const r = s * (.008 + .014 * flow);
-      c.fillStyle = 'rgba(255,252,244,.95)'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
-      c.strokeStyle = 'rgba(255,252,244,.4)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r * (1.8 + .5 * Math.sin(clock * 20)), 0, TAU); c.stroke();
-    } else { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, s * .014, 0, TAU); c.stroke(); }
-    // jug spout, coming in from the barista's side
-    const sw = s * .05, sl = s * .11, yy = y + s * .028;
-    gr = c.createLinearGradient(x - sw, 0, x + sw, 0); gr.addColorStop(0, 'rgba(125,148,154,.9)'); gr.addColorStop(.45, 'rgba(232,240,242,.92)'); gr.addColorStop(1, 'rgba(110,132,138,.9)');
-    c.fillStyle = gr; c.beginPath(); c.moveTo(x, yy); c.quadraticCurveTo(x + sw * .5, yy + sl * .35, x + sw, yy + sl); c.lineTo(x - sw, yy + sl); c.quadraticCurveTo(x - sw * .5, yy + sl * .35, x, yy); c.fill();
+    const x = ux(lx), y = uy(ly), jx = ux(px), jy = uy(py), TAUv = Math.PI * 2;
+    if (ST.Q > 0) {
+      const r = Math.max(2, ST.r / UNIT * g.sc);
+      c.fillStyle = 'rgba(255,252,244,.95)'; c.beginPath(); c.arc(x, y, r, 0, TAUv); c.fill();
+      c.strokeStyle = 'rgba(255,252,244,.4)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r * (1.9 + .5 * Math.sin(clock * 20)), 0, TAUv); c.stroke();
+    } else { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.beginPath(); c.arc(jx, jy, s * .014, 0, TAUv); c.stroke(); }
+    // jug spout from above: it grows and its shadow drifts away as the jug lifts off the cup
+    const hk = clamp(pz / 12, 0, 1), kz = 1 + .55 * hk, sw = s * .048 * kz, sl = s * .1 * kz, yy = jy + s * .024;
+    c.fillStyle = 'rgba(0,0,0,' + (.28 - .16 * hk) + ')';
+    c.beginPath(); c.ellipse(jx + s * .05 * hk, yy + sl * .55 + s * .09 * hk, sw * 1.1, sl * .5, 0, 0, TAUv); c.fill();
+    gr = c.createLinearGradient(jx - sw, 0, jx + sw, 0); gr.addColorStop(0, 'rgba(125,148,154,.9)'); gr.addColorStop(.45, 'rgba(232,240,242,.94)'); gr.addColorStop(1, 'rgba(110,132,138,.9)');
+    c.fillStyle = gr; c.beginPath(); c.moveTo(jx, yy); c.quadraticCurveTo(jx + sw * .5, yy + sl * .35, jx + sw, yy + sl); c.lineTo(jx - sw, yy + sl); c.quadraticCurveTo(jx - sw * .5, yy + sl * .35, jx, yy); c.fill();
   }
 }
+
+/* side-on view: where the jug is in space, the falling stream, and what the milk does under the surface */
+const side = $('#side'), sctx = side.getContext('2d');
+let SW = 300, SH = 150;
+function liquidCSS(cv, a) {
+  const m = mixNow(), r = (70 + 62 * m) + (116 - 36 * m) * cv, g = (33 + 50 * m) + (81 - 6 * m) * cv, b = (14 + 36 * m) + (38 + 16 * m) * cv;
+  return 'rgba(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ',' + (a == null ? 1 : a) + ')';
+}
+function drawSide(c, W, Hh) {
+  c.clearRect(0, 0, W, Hh);
+  const s = Math.min(W / 26, Hh / 20.5), X0 = W * .56, Z0 = Hh - 6.2 * s, X = x => X0 + x * s, Z = z => Z0 - z * s, TAUv = Math.PI * 2;
+  const gap = gapNow(), zs = -gap, pouring = ST.Q > 0;
+  // height scale, with the band where foam would float at this flow
+  const rx = 26, zc = floatCeiling(pouring ? ST.Q : 18);
+  c.font = '500 10px "IBM Plex Mono", ui-monospace, monospace'; c.textBaseline = 'middle'; c.textAlign = 'left';
+  if (zc >= 0) { c.fillStyle = 'rgba(246,238,223,.16)'; c.fillRect(rx - 4, Z(zc + .25), W - rx + 4, (zc + .25) * s); c.fillStyle = 'rgba(246,238,223,.6)'; c.textAlign = 'right'; c.fillText('FOAM FLOATS BELOW THIS', W - 8, Z(zc + .25) - 7); }
+  c.strokeStyle = 'rgba(198,209,212,.45)'; c.lineWidth = 1; c.beginPath(); c.moveTo(rx, Z(0)); c.lineTo(rx, Z(14));
+  for (let z = 0; z <= 14; z++) { c.moveTo(rx, Z(z)); c.lineTo(rx - (z % 5 ? 3 : 7), Z(z)); } c.stroke();
+  c.fillStyle = 'rgba(198,209,212,.7)'; c.textAlign = 'right';
+  for (const z of [0, 5, 10]) c.fillText(z + '', rx - 9, Z(z));
+  c.fillStyle = '#ffb347'; c.beginPath(); c.moveTo(rx + 1, Z(pz)); c.lineTo(rx + 8, Z(pz) - 4.5); c.lineTo(rx + 8, Z(pz) + 4.5); c.fill();
+  // cup
+  const bowl = () => { c.beginPath(); c.moveTo(X(-CUPR), Z(0)); c.bezierCurveTo(X(-CUPR), Z(-CUPD * .78), X(-2.7), Z(-CUPD), X(-1.5), Z(-CUPD)); c.lineTo(X(1.5), Z(-CUPD)); c.bezierCurveTo(X(2.7), Z(-CUPD), X(CUPR), Z(-CUPD * .78), X(CUPR), Z(0)); };
+  c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#e6dfd2';
+  c.lineWidth = .42 * s; c.beginPath(); c.ellipse(X(CUPR + .7), Z(-2.1), 1.05 * s, 1.45 * s, 0, -Math.PI * .5, Math.PI * .5); c.stroke();
+  c.fillStyle = '#e6dfd2'; c.fillRect(X(-1.9), Z(-CUPD - .2), 3.8 * s, .55 * s);
+  c.save(); bowl(); c.closePath(); c.clip();
+  c.fillStyle = liquidCSS(.5); c.fillRect(X(-CUPR), Z(zs), 2 * CUPR * s, (CUPD + zs) * s + 4);
+  const xl = (.5 - ly) * UNIT;
+  if (pouring) {                                                // the milk under the surface: how deep it dives before it turns back
+    const d = Math.max(.25, ST.depth), w0 = Math.max(.12, ST.r), w1 = w0 + .22 * d + .25;
+    const gd = c.createLinearGradient(0, Z(zs), 0, Z(zs - d)); gd.addColorStop(0, 'rgba(250,244,232,.95)'); gd.addColorStop(.55, 'rgba(250,244,232,' + (.35 + .4 * ST.w) + ')'); gd.addColorStop(1, 'rgba(250,244,232,0)');
+    c.fillStyle = gd; c.beginPath(); c.moveTo(X(xl - w0), Z(zs)); c.quadraticCurveTo(X(xl - w1), Z(zs - d * .7), X(xl), Z(zs - d)); c.quadraticCurveTo(X(xl + w1), Z(zs - d * .7), X(xl + w0), Z(zs)); c.fill();
+  }
+  // the surface along the cup's centre line, taken from the pattern itself: crema where it is brown, foam where it is white
+  const th = Math.max(2, .32 * s), col = ND >> 1;
+  for (let i = 0; i < 48; i++) {
+    const xa = -CUPR + (i / 48) * 2 * CUPR, yy = .5 - (xa + CUPR / 48) / UNIT, row = clamp(Math.round(yy * ND), 0, ND - 1), d = D[row * ND + col];
+    c.fillStyle = d > .5 ? '#f8efe0' : liquidCSS(.85); c.fillRect(X(xa), Z(zs), (2 * CUPR / 48) * s + 1, d > .5 ? th : th * .45);
+  }
+  c.restore();
+  c.strokeStyle = '#e6dfd2'; c.lineWidth = Math.max(3, .5 * s); bowl(); c.stroke();
+  // jug pose
+  const tr = clamp(tilt, 0, 100) * Math.PI / 180, held = mode === 'tilt' && state !== 'demo' && state !== 'idle';
+  const xs = (.5 - py) * UNIT - (held ? 0 : 1.3 * JUG.L * Math.max(0, .82 - Math.sin(tr))), zj = pz + (held ? 0 : JUG.L * Math.max(0, Math.cos(tr) - .574));
+  if (pouring) {                                                // falling stream: thins as it speeds up
+    const r0 = Math.min(.55, Math.sqrt(ST.Q / (Math.PI * ST.v0)));
+    c.strokeStyle = '#fbf6ea';
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10, b = (i + 1) / 10, f = t => .22 * t + .78 * t * t;
+      c.lineWidth = Math.max(1.2, 2 * lerp(r0, ST.r, b) * s);
+      c.beginPath(); c.moveTo(X(lerp(xs, xl, a)), Z(zj - (zj - zs) * f(a))); c.lineTo(X(lerp(xs, xl, b)), Z(zj - (zj - zs) * f(b))); c.stroke();
+    }
+  }
+  c.save(); c.translate(X(xs), Z(zj)); c.rotate(tr);
+  const jw = JUG.w * s, jh = JUG.h * s;
+  c.save(); c.beginPath(); c.rect(-jw, 0, jw, jh); c.clip();
+  const ds = Math.min(jugDs(tilt, jug), JUG.h + .25), pyl = (JUG.h - ds) * s;
+  c.rotate(-tr); c.fillStyle = jug > 4 ? '#f6eedf' : 'rgba(246,238,223,.25)'; c.fillRect(-4 * jw, pyl * Math.cos(tr), 8 * jw, 4 * jh); c.restore();
+  c.strokeStyle = '#c6d1d4'; c.lineWidth = Math.max(2, .26 * s);
+  c.beginPath(); c.moveTo(-jw, -.1 * s); c.lineTo(-jw, jh); c.lineTo(0, jh); c.lineTo(0, 0); c.lineTo(.75 * s, -.35 * s); c.stroke();
+  c.beginPath(); c.ellipse(-jw, jh * .48, 1.5 * s, 2.3 * s, 0, Math.PI * .5, Math.PI * 1.5); c.stroke();
+  c.restore();
+}
+
 function layout() {
   const w = $('#cupwrap'), r = w.getBoundingClientRect();
-  S = Math.max(160, Math.floor(Math.min(r.width, r.height)));
+  S = Math.max(140, Math.floor(Math.min(r.width, r.height)));
   dpr = Math.min(2, window.devicePixelRatio || 1);
   cup.width = cup.height = Math.round(S * dpr); cup.style.width = cup.style.height = S + 'px';
+  const q = $('#sidewrap').getBoundingClientRect(); SW = Math.max(120, Math.floor(q.width)); SH = Math.max(80, Math.floor(q.height));
+  side.width = Math.round(SW * dpr); side.height = Math.round(SH * dpr);
   dirty = true;
 }
 
 /* ───────────── UI ───────────── */
-const gauge = $('#gauge'), zSink = gauge.querySelector('.sink'), zFloat = gauge.querySelector('.float'), needle = gauge.querySelector('.needle');
+const gTilt = $('#gTilt'), gZ = $('#gZ');
 let lastHud = '';
 function hud() {
-  const a0 = startAngle(), aF = a0 + FT * SPAN, aT = a0 + SPAN, pc = v => (v / AMAX * 100).toFixed(1) + '%';
-  const key = [a0.toFixed(1), angle.toFixed(0), Math.round(fill * 100), mode, state].join();
+  const key = [tilt.toFixed(0), pz.toFixed(1), ST.Q.toFixed(0), Math.round(fillNow() * 100), Math.round(jug), mode, state, ST.Q > 0 ? (ST.w >= .5 ? 1 : 0) : 2].join();
   if (key === lastHud) return; lastHud = key;
-  zSink.style.bottom = pc(a0); zSink.style.height = pc(aF - a0);
-  zFloat.style.bottom = pc(aF); zFloat.style.height = pc(AMAX - aF);
-  needle.style.bottom = pc(clamp(angle, 0, AMAX));
-  $('#deg').textContent = Math.round(angle) + '°'; gauge.setAttribute('aria-valuenow', Math.round(angle));
-  $('#rCup').textContent = Math.round(fill * 100) + '%'; $('#rJug').textContent = Math.round(jugLevel() * 100) + '%';
-  if (state === 'pouring') coach(fill < .5 ? 'Build the base. Keep the stream thin so it sinks under the crema.'
-    : fill < .86 ? (pattern === 'rosetta' ? 'Tip harder so the foam floats, and wiggle side to side as you back away.' : 'Tip harder. Past the white mark the foam floats and spreads.')
-    : 'Ease off and push the stream straight through to finish.');
+  $('#sTilt').textContent = Math.round(tilt) + '°'; $('#sZ').textContent = pz.toFixed(1) + ' cm'; $('#sQ').textContent = Math.round(ST.Q) + ' ml/s';
+  const fo = $('#foam'); fo.className = ST.Q > 0 ? (ST.w >= .5 ? 'floats' : 'sinks') : ''; fo.textContent = ST.Q > 0 ? (ST.w >= .5 ? 'Foam floats' : 'Milk dives under') : 'No flow';
+  $('#rCup').textContent = Math.round(fillNow() * 100) + '%'; $('#rJug').textContent = Math.round(jug) + ' ml';
+  gTilt.querySelector('.needle').style.bottom = (clamp(tilt, 0, 90) / 90 * 100) + '%'; gTilt.querySelector('.val').textContent = Math.round(tilt) + '°'; gTilt.setAttribute('aria-valuenow', Math.round(tilt));
+  gZ.querySelector('.needle').style.bottom = (clamp(pz, 0, 14) / 14 * 100) + '%'; gZ.querySelector('.val').textContent = pz.toFixed(0); gZ.setAttribute('aria-valuenow', pz.toFixed(1));
+  if (state === 'pouring') {
+    const f = fillNow(), ph = mode === 'tilt';
+    coach(ST.Q <= 0 && pourTime < .2 ? (ph ? 'Tip the top of the phone forward until the milk reaches the spout.' : 'Raise the tilt slider until the milk reaches the spout.')
+      : f < .5 ? (ST.w >= .5 ? 'Too close for the base. Lift the jug so the milk dives under the crema.' : 'Base: thin stream from up high, small circles to mix it in.')
+      : f < .88 && artT < .3 ? (ST.w < .5 ? 'Now drop the spout right down to the surface and tip harder.' : 'Foam is floating. Keep the flow up.')
+      : f < .88 ? (pattern === 'rosetta' ? 'Wiggle side to side and ease the jug back toward you.' : 'Hold steady and let the foam spread.')
+      : 'Lift, thin the stream, and push straight through to finish.');
+  }
 }
 function coach(html) { const el = $('#coach'); if (el.dataset.t !== html) { el.dataset.t = html; el.innerHTML = html; } }
 function setTag(t) { const el = $('#tag'); el.hidden = !t; el.textContent = t || ''; }
 function refreshUI() {
   const go = $('#go');
-  gauge.classList.toggle('live', mode === 'touch' && state === 'pouring');
+  $('#topview').classList.toggle('tilt', mode === 'tilt');
+  gTilt.classList.toggle('live', mode === 'touch'); gZ.classList.toggle('live', mode === 'touch');
   if (state === 'idle' || state === 'demo') {
     go.disabled = false; go.textContent = 'Start pour';
-    coach(mode === 'tilt' ? 'Hold the phone like the jug, top edge as the spout. Tip the top forward to pour, roll your wrist to wiggle, push forward to cut through. <em>Press start while holding it level.</em>'
-      : 'Drag on the cup to aim the stream. Slide the tilt scale on the left to pour: low sinks, high floats foam. <em>Mouse: wheel or arrow keys tilt.</em>');
-  } else if (state === 'calib') { go.disabled = true; go.textContent = 'Hold level…'; coach('Hold the phone level, like a full jug before the pour.'); }
+    coach(mode === 'tilt' ? 'Your phone is the jug and its top edge is the spout. Hold it upright over the cup, then tip forward to pour and lower it to float foam. <em>Stand up, lock screen rotation.</em>'
+      : 'Left slider tips the jug, right slider sets its height, drag on the cup to aim. High and thin dives under; low and full floats foam. <em>Keys: arrows tilt, W and S height.</em>');
+  } else if (state === 'ready') { go.disabled = false; go.textContent = 'Cancel'; coach('Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.'); }
   else if (state === 'pouring') { go.disabled = false; go.textContent = 'Finish'; setTag(''); }
   else { go.disabled = true; go.textContent = 'Judging…'; if (state === 'settling') coach('Letting the surface settle.'); }
-  lastHud = ''; dirty = true;
+  lastHud = ''; dirty = true; layout();
 }
 document.querySelectorAll('#patterns button').forEach(b => b.addEventListener('click', () => {
   pattern = b.dataset.p; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x === b));
@@ -606,83 +760,182 @@ document.querySelectorAll('#patterns button').forEach(b => b.addEventListener('c
 document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
 function setMode(m) {
   mode = m; document.querySelectorAll('#modes button').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === m));
-  if (state === 'pouring' || state === 'calib') { state = 'idle'; newCup(); }
+  if (state === 'pouring' || state === 'ready') { state = 'idle'; newCup(); }
   refreshUI();
 }
 $('#go').addEventListener('click', async () => {
   if (state === 'pouring') return finish();
+  if (state === 'ready') { state = 'idle'; newCup(); return refreshUI(); }
   if (state !== 'idle' && state !== 'demo') return;
   $('#sheet').hidden = true;
   if (mode === 'tilt') {
-    state = 'calib'; refreshUI();
+    go.disabled = true;
     const ok = await startMotion();
-    if (!ok) { state = 'idle'; setMode('touch'); coach('This viewer blocks the motion sensors, so tilt control is off here. Touch controls work: drag on the cup and slide the tilt scale. <em>Tilt works when this page is opened at its own https address.</em>'); return; }
-    motion.b0 = motion.beta; motion.g0 = motion.gamma; motion.px = motion.vx = motion.pf = motion.vf = 0;
-    motion.baseX = .5; motion.baseY = pattern === 'rosetta' ? .45 : .62;
+    if (!ok) { state = 'idle'; setMode('touch'); coach('The motion sensors are not available here, so the phone cannot act as the jug. Touch controls still work. <em>On a phone, open the page at its own https address and allow motion access.</em>'); return; }
+    newCup(); state = 'ready'; uprightT = 0; touchTilt = 0; return refreshUI();
   }
-  newCup(); state = 'pouring'; refreshUI();
+  newCup(); touchTilt = 0; touchZ = 8; state = 'pouring'; refreshUI();
 });
+const go = $('#go');
+function beginPour() {
+  const o = rot(); mo.F0 = o.F.slice(); mo.tr = makeTracker(); backAway = 0; autoZ = 8; restT = 0;
+  rec.on = cfg.rec; rec.done = false; if (rec.on) { rec.rows = []; rec.t0 = performance.now(); cfg.rec = false; $('#cfgRec').checked = false; }
+  state = 'pouring'; refreshUI();
+}
 $('#again').addEventListener('click', () => { $('#sheet').hidden = true; state = 'idle'; newCup(); refreshUI(); $('#go').click(); });
 $('#look').addEventListener('click', () => { $('#sheet').hidden = true; state = 'idle'; setTag('Your pour'); refreshUI(); });
 
+/* sensor panel: live readings, direction flips, and a recorder for tuning */
+const sens = $('#sens');
+$('#sensBtn').addEventListener('click', async () => { sens.hidden = false; syncCfg(); if (!mo.on) await startMotion(); });
+$('#sensClose').addEventListener('click', () => { sens.hidden = true; });
+function syncCfg() {
+  $('#cfgScale').value = Math.round(cfg.scale * 100); $('#scaleVal').textContent = Math.round(cfg.scale * 100) + '%';
+  $('#cfgAuto').checked = cfg.auto; $('#cfgInvX').checked = cfg.invX; $('#cfgInvY').checked = cfg.invY; $('#cfgInvZ').checked = cfg.invZ; $('#cfgRec').checked = cfg.rec;
+  $('#copyLog').disabled = !rec.done;
+}
+$('#cfgScale').addEventListener('input', e => { cfg.scale = e.target.value / 100; $('#scaleVal').textContent = e.target.value + '%'; saveCfg(); });
+for (const [id, k] of [['cfgAuto', 'auto'], ['cfgInvX', 'invX'], ['cfgInvY', 'invY'], ['cfgInvZ', 'invZ'], ['cfgRec', 'rec']])
+  $('#' + id).addEventListener('change', e => { cfg[k] = e.target.checked; saveCfg(); });
+$('#copyLog').addEventListener('click', async () => {
+  const txt = JSON.stringify({ v: 2, ua: navigator.userAgent, sgn: mo.sgn, hz: Math.round(mo.hz), cfg, cols: 't_ms,alpha,beta,gamma,ax,ay,az,gx,gy,gz,gyro,tilt,z_mm,Q', rows: rec.rows });
+  try { await navigator.clipboard.writeText(txt); $('#sensNote').textContent = 'Copied ' + rec.rows.length + ' samples. Paste them into the chat with Claude.'; }
+  catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
+});
+let sensT = 0;
+function sensPanel(now) {
+  if (sens.hidden || now - sensT < 150) return; sensT = now;
+  const f = v => (v >= 0 ? '+' : '') + v.toFixed(2), tr = mo.tr, row = (a, b) => '<li><span>' + a + '</span><span>' + b + '</span></li>';
+  $('#sensRows').innerHTML = !mo.on || !mo.seen ? row('Sensors', mo.on ? 'no data yet' : 'not started')
+    : row('Jug tilt', Math.round(readTilt()) + '°') + row('Height (tracked)', tr ? (tr.z * 100).toFixed(1) + ' cm' + (tr.stroke ? ' · moving' : '') : 'starts with the pour')
+    + row('Side / forward', tr ? (tr.hp[0] * 100).toFixed(1) + ' / ' + (tr.hp[1] * 100).toFixed(1) + ' cm' : '–')
+    + row('Accel side, fwd, up', f(mo.acc[0]) + ' ' + f(mo.acc[1]) + ' ' + f(mo.acc[2])) + row('Sign convention', mo.sgn < 0 ? 'inverted (iOS style)' : 'standard') + row('Sample rate', Math.round(mo.hz) + ' Hz');
+  $('#copyLog').disabled = !rec.done;
+}
+
 /* ───────────── input: touch / mouse ───────────── */
-const ptr = { x: .5, y: .58 };
+const ptr = { x: .5, y: .6 };
+let touchTilt = 0, touchZ = 8;
 function cupPoint(e) {
   const r = cup.getBoundingClientRect(), g = geo(S), lift = e.pointerType === 'touch' ? 46 : 0;
   let x = .5 + (e.clientX - r.left - g.cx) / g.sc, y = .5 + (e.clientY - r.top - lift - g.cy) / g.sc;
   const d = Math.hypot(x - .5, y - .5), m = CR - .03; if (d > m) { x = .5 + (x - .5) * m / d; y = .5 + (y - .5) * m / d; }
   ptr.x = x; ptr.y = y; dirty = true;
-  if (mode === 'tilt') { motion.baseX = x; motion.baseY = y; }
 }
 cup.addEventListener('pointerdown', e => { cup.setPointerCapture(e.pointerId); cupPoint(e); });
 cup.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons || e.pressure > 0) cupPoint(e); });
-let touchAngle = 0;
-function gaugePoint(e) { const r = gauge.getBoundingClientRect(); touchAngle = clamp((1 - (e.clientY - r.top) / r.height) * AMAX, 0, AMAX); }
-gauge.addEventListener('pointerdown', e => { if (mode !== 'touch') return; gauge.setPointerCapture(e.pointerId); gaugePoint(e); });
-gauge.addEventListener('pointermove', e => { if (mode === 'touch' && (e.buttons || e.pointerType === 'touch')) gaugePoint(e); });
-window.addEventListener('wheel', e => { if (mode === 'touch') touchAngle = clamp(touchAngle - Math.sign(e.deltaY) * 2, 0, AMAX); }, { passive: true });
+function slider(el, max, set) {
+  const at = e => { const r = el.getBoundingClientRect(); set(clamp((1 - (e.clientY - r.top) / r.height) * max, 0, max)); };
+  el.addEventListener('pointerdown', e => { if (mode !== 'touch') return; el.setPointerCapture(e.pointerId); at(e); });
+  el.addEventListener('pointermove', e => { if (mode === 'touch' && (e.buttons || e.pointerType === 'touch')) at(e); });
+}
+slider(gTilt, 90, v => { touchTilt = v; }); slider(gZ, 14, v => { touchZ = v; });
+window.addEventListener('wheel', e => { if (mode !== 'touch') return; if (e.shiftKey) touchZ = clamp(touchZ - Math.sign(e.deltaY || e.deltaX) * .5, 0, 14); else touchTilt = clamp(touchTilt - Math.sign(e.deltaY) * 1.5, 0, 90); }, { passive: true });
 window.addEventListener('keydown', e => {
-  if (mode !== 'touch') return;
-  if (e.key === 'ArrowUp') { touchAngle = clamp(touchAngle + 2, 0, AMAX); e.preventDefault(); }
-  if (e.key === 'ArrowDown') { touchAngle = clamp(touchAngle - 2, 0, AMAX); e.preventDefault(); }
+  if (mode !== 'touch' || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k === 'arrowup') touchTilt = clamp(touchTilt + 1.5, 0, 90); else if (k === 'arrowdown') touchTilt = clamp(touchTilt - 1.5, 0, 90);
+  else if (k === 'w') touchZ = clamp(touchZ + .5, 0, 14); else if (k === 's') touchZ = clamp(touchZ - .5, 0, 14); else return;
+  e.preventDefault();
 });
 
-/* ───────────── input: phone as the jug ─────────────
-   Tilt (reliable): pitch forward from the calibrated rest angle is the pour angle; roll steers left and right.
-   Wiggle and push (approximate): linear acceleration, leaky-integrated twice, so quick strokes register and drift bleeds away.
-   Slow travel across the cup cannot be recovered from an accelerometer alone; a native build would take it from ARKit/ARCore. */
-const motion = { on: false, seen: 0, beta: 0, gamma: 0, b0: 0, g0: 0, vx: 0, px: 0, vf: 0, pf: 0, t: 0, baseX: .5, baseY: .56 };
-function onOrient(e) { if (e.beta == null) return; motion.beta = e.beta; motion.gamma = e.gamma; motion.seen++; }
+/* ───────────── input: the phone as the jug ─────────────
+   Orientation (reliable): the angle of the phone's long axis from vertical is the jug's tilt; twisting and rocking the wrist swing the spout.
+   Position (estimated from the accelerometer): see the tracker below. It cannot see slow drifting moves, only deliberate ones. */
+// Phone-as-jug motion tracker. Input: linear acceleration in the user's frame (lat, fwd, up), m/s^2.
+// Sideways and forward motion is oscillatory (circles, wiggles, a push), so it is band-passed: quick strokes register, drift bleeds away.
+// Height has to hold, so it is integrated stroke by stroke: only while a deliberate vertical move is under way, with the bias learned at rest.
+function makeTracker(o) {
+  o = Object.assign({ tauH: .55, tauBH: 2.5, hi: .07, zOn: .16, zOff: .09, zHold: .2, tauLP: .045, tauBZ: .6, zMin: 0, zMax: .16, z0: .08, dead: .03 }, o || {});
+  return { o, hv: [0, 0], hp: [0, 0], hb: [0, 0], zb: 0, zlp: 0, zv: 0, z: o.z0, stroke: false, calm: 0, zpre: 0, wait: false, dir: 1 };
+}
+function trackStep(T, a, gyro, dt) {
+  const o = T.o;
+  for (let i = 0; i < 2; i++) {
+    T.hb[i] += (a[i] - T.hb[i]) * (1 - Math.exp(-dt / o.tauBH));
+    let ac = a[i] - T.hb[i]; if (Math.abs(ac) < o.dead) ac = 0;
+    const k = Math.exp(-dt / o.tauH);
+    T.hv[i] = (T.hv[i] + ac * dt) * k; T.hp[i] = Math.max(-o.hi, Math.min(o.hi, (T.hp[i] + T.hv[i] * dt) * k));
+  }
+  T.zlp += (a[2] - T.zb - T.zlp) * (1 - Math.exp(-dt / o.tauLP));
+  const m = Math.abs(T.zlp);
+  T.calm = m < o.zOff ? T.calm + dt : 0;
+  if (!T.stroke) {
+    T.zpre = (T.zpre + T.zlp * dt) * Math.exp(-dt / .3);            // the part of a move that happens before it crosses the threshold
+    if (T.wait) { if (T.calm > o.zHold) T.wait = false; }
+    else if (m > o.zOn) { T.stroke = true; T.zv = T.zpre; T.dir = Math.sign(T.zlp) || 1; }
+    else T.zb += (a[2] - T.zb) * (1 - Math.exp(-dt / o.tauBZ));
+  }
+  if (T.stroke) {
+    T.zv += T.zlp * dt;
+    // a rest-to-rest move ends when its speed returns to zero: stop there rather than rebound on an under-measured first half
+    if (T.zv * T.dir <= 0 || T.calm > o.zHold) { T.stroke = false; T.zv = 0; T.zpre = 0; T.wait = T.calm <= o.zHold; }
+    T.z += T.zv * dt;
+    if (T.z < o.zMin) { T.z = o.zMin; } if (T.z > o.zMax) { T.z = o.zMax; }
+  }
+  T.p = [T.hp[0], T.hp[1], T.z];
+}
+const mo = { on: false, seen: 0, a: 0, b: 90, g: 0, sgn: 1, sgnAcc: 0, F0: [0, 1], tr: null, acc: [0, 0, 0], gyro: 0, hz: 60, t: 0 };
+const rec = { on: false, done: false, rows: [], t0: 0, n: 0 };
+let autoZ = 8;
+function rot() {
+  const d = Math.PI / 180, ca = Math.cos(mo.a * d), sa = Math.sin(mo.a * d), cb = Math.cos(mo.b * d), sb = Math.sin(mo.b * d), cg = Math.cos(mo.g * d), sg = Math.sin(mo.g * d);
+  const X = [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg], Y = [-sa * cb, ca * cb, sb], Zc = [ca * sg + sa * sb * cg, sa * sg - ca * sb * cg, cb * cg];
+  let fx = Y[0] - Zc[0], fy = Y[1] - Zc[1]; const n = Math.hypot(fx, fy) || 1;      // which way the jug faces, well defined from upright to flat
+  return { X, Y, Zc, F: [fx / n, fy / n] };
+}
+const readTilt = () => { const o = rot(); return clamp(Math.atan2(o.Zc[2], o.Y[2]) * 180 / Math.PI, 0, 100); };
+function onOrient(e) { if (e.beta == null) return; mo.a = e.alpha || 0; mo.b = e.beta; mo.g = e.gamma || 0; mo.seen++; }
 function onMotion(e) {
-  const a = e.acceleration; if (!a || a.x == null) return;
-  const now = performance.now(); let dt = (now - motion.t) / 1000; motion.t = now; if (!(dt > 0 && dt < .1)) dt = 1 / 60;
-  const b = motion.beta * Math.PI / 180, dz = v => Math.abs(v) < .07 ? 0 : v;
-  const lat = dz(a.x), fwd = dz(a.y * Math.cos(b) - a.z * Math.sin(b));
-  const kx = Math.exp(-dt / .3), kf = Math.exp(-dt / .45);
-  motion.vx = (motion.vx + lat * dt) * kx; motion.px = (motion.px + motion.vx * dt) * kx;
-  motion.vf = (motion.vf + fwd * dt) * kf; motion.pf = (motion.pf + motion.vf * dt) * kf;
+  const a = e.acceleration, gI = e.accelerationIncludingGravity, o = rot(), up = [o.X[2], o.Y[2], o.Zc[2]];
+  let ax, ay, az;
+  if (a && a.x != null) {
+    // Browsers disagree on sign. Gravity tells us which convention this one uses: its reading either points up (standard) or down (inverted).
+    if (gI && gI.x != null) { mo.sgnAcc = clamp(mo.sgnAcc + ((gI.x - a.x) * up[0] + (gI.y - a.y) * up[1] + (gI.z - a.z) * up[2]) * .01, -20, 20); mo.sgn = mo.sgnAcc < -1 ? -1 : 1; }
+    ax = a.x * mo.sgn; ay = a.y * mo.sgn; az = a.z * mo.sgn;
+  } else if (gI && gI.x != null) {
+    const s0 = up[0] * gI.x + up[1] * gI.y + up[2] * gI.z < 0 ? -1 : 1; mo.sgn = s0;
+    ax = s0 * gI.x - 9.81 * up[0]; ay = s0 * gI.y - 9.81 * up[1]; az = s0 * gI.z - 9.81 * up[2];
+  } else return;
+  let dt = e.interval; if (dt > 1) dt /= 1000; if (!(dt > .002 && dt < .1)) dt = 1 / 60;
+  mo.hz += (1 / dt - mo.hz) * .05;
+  const rr = e.rotationRate; mo.gyro = rr && rr.alpha != null ? Math.hypot(rr.alpha, rr.beta, rr.gamma) : 0;
+  const wE = o.X[0] * ax + o.Y[0] * ay + o.Zc[0] * az, wN = o.X[1] * ax + o.Y[1] * ay + o.Zc[1] * az, wU = up[0] * ax + up[1] * ay + up[2] * az;
+  const k = dt / 4; let f0x = mo.F0[0] + (o.F[0] - mo.F0[0]) * k, f0y = mo.F0[1] + (o.F[1] - mo.F0[1]) * k; const n = Math.hypot(f0x, f0y) || 1; mo.F0 = [f0x / n, f0y / n];
+  const lat = (wE * mo.F0[1] - wN * mo.F0[0]) * (cfg.invX ? -1 : 1), fwd = (wE * mo.F0[0] + wN * mo.F0[1]) * (cfg.invY ? -1 : 1), upA = wU * (cfg.invZ ? -1 : 1);
+  mo.acc = [lat, fwd, upA];
+  if (mo.tr && state === 'pouring') trackStep(mo.tr, [lat * cfg.scale, fwd * cfg.scale, upA * cfg.scale], mo.gyro, dt);
+  if (rec.on && (rec.n++ & 1) && rec.rows.length < 900) {
+    const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
+    rec.rows.push([Math.round(performance.now() - rec.t0), r1(mo.a), r1(mo.b), r1(mo.g), r2(a && a.x != null ? a.x : 0), r2(a && a.x != null ? a.y : 0), r2(a && a.x != null ? a.z : 0),
+      r2(gI ? gI.x : 0), r2(gI ? gI.y : 0), r2(gI ? gI.z : 0), Math.round(mo.gyro), Math.round(tilt), Math.round(pz * 10), Math.round(ST.Q)]);
+  }
 }
 async function startMotion() {
   try {
     for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent])
       if (E && typeof E.requestPermission === 'function' && await E.requestPermission() !== 'granted') return false;
   } catch (e) { return false; }
-  if (!motion.on) { window.addEventListener('deviceorientation', onOrient); window.addEventListener('devicemotion', onMotion); motion.on = true; }
-  const before = motion.seen;
-  await new Promise(r => setTimeout(r, 900));
-  return motion.seen > before;
+  if (!mo.on) { window.addEventListener('deviceorientation', onOrient); window.addEventListener('devicemotion', onMotion); mo.on = true; }
+  const before = mo.seen;
+  await new Promise(r => setTimeout(r, 700));
+  return mo.seen > before;
 }
-function readInput() {
-  if (mode === 'tilt') {
-    angle = clamp(motion.b0 - motion.beta, 0, AMAX);
-    // stand-in for backing the jug away, which the sensors cannot see: on a rosetta the stream retreats while foam is floating
-    if (pattern === 'rosetta' && fa > 0 && motion.baseY < .78) motion.baseY += .11 * DT;
-    const M = 14;                                                     // sim units per metre: an 8.5 cm cup, slightly amplified
-    let x = motion.baseX + clamp((motion.gamma - motion.g0) / 30, -1, 1) * .3 + motion.px * M;
-    let y = motion.baseY - motion.pf * M;
-    const d = Math.hypot(x - .5, y - .5), m = CR - .03; if (d > m) { x = .5 + (x - .5) * m / d; y = .5 + (y - .5) * m / d; }
-    tx = x; ty = y;
-  } else { angle = touchAngle; tx = ptr.x; ty = ptr.y; }
+function readInput(dt) {
+  if (mode !== 'tilt') { tilt = touchTilt; pz = touchZ; px = ptr.x; py = ptr.y; return; }
+  const o = rot(), tr = mo.tr; tilt = readTilt();
+  if (state !== 'pouring' || !tr) { pz = 8 + JUG.L * (o.Y[2] - .574); px = .5; py = .6; return; }
+  // the spout sits at the top edge, a lever arm from the phone's centre: tipping carries it forward and down, twisting swings it sideways
+  const R0 = [mo.F0[1], -mo.F0[0]];
+  const xcm = tr.hp[0] * 100 + JUG.L * (o.Y[0] * R0[0] + o.Y[1] * R0[1]) * (cfg.invX ? -1 : 1) - 4 * o.X[2];
+  // sensors cannot see the slow retreat of a rosetta, so the jug eases back on its own while foam is floating and you are wiggling
+  if (pattern === 'rosetta' && ST.fa > .3 && backAway < 2.8) backAway += 1.0 * dt;
+  const fcm = tr.hp[1] * 100 + JUG.L * (o.Y[0] * mo.F0[0] + o.Y[1] * mo.F0[1] - .82) - backAway;
+  if (cfg.auto) { const t = fillNow() < .5 ? 7 : artT > .5 && ST.Q < 9 ? 5 : .3; autoZ += (t - autoZ) * (1 - Math.exp(-dt / .2)); pz = autoZ; }
+  else pz = clamp(tr.z * 100 + JUG.L * (o.Y[2] - .574), 0, 14);
+  let x = .5 + xcm / UNIT, y = (pattern === 'rosetta' ? .5 : .62) - fcm / UNIT;
+  const d = Math.hypot(x - .5, y - .5), m = CR - .03; if (d > m) { x = .5 + (x - .5) * m / d; y = .5 + (y - .5) * m / d; }
+  px = x; py = y;
 }
 
 /* ───────────── loop ───────────── */
@@ -691,23 +944,26 @@ let last = 0, acc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const el = Math.min(.1, (now - last) / 1000 || 0); last = now;
-  if (state === 'demo') { for (let i = 0; i < (reduce ? 600 : 5) && state === 'demo'; i++) advance(DT); }
+  if (state === 'demo') { for (let i = 0; i < (reduce ? 900 : 5) && state === 'demo'; i++) advance(DT); }
   else { acc += el; let n = 0; while (acc >= DT && n < 3) { advance(DT); acc -= DT; n++; } if (n === 3) acc = 0; }
-  if (state === 'idle' && mode === 'touch') { sx = tx = ptr.x; sy = ty = ptr.y; }
-  hud();
-  if (dirty || flow > 0) {
+  if (state === 'idle' && mode === 'touch') { px = ptr.x; py = ptr.y; }
+  hud(); sensPanel(now);
+  const live = state === 'pouring' || state === 'ready' || state === 'demo';
+  if (dirty || live) {
     dirty = false; paintLiquid();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawScene(ctx, S, { guide: state !== 'scored' && state !== 'settling', stream: state === 'pouring' || state === 'demo' || state === 'calib' });
+    drawScene(ctx, S, { guide: state !== 'scored' && state !== 'settling', stream: live });
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawSide(sctx, SW, SH);
   }
 }
 function start(saved) {
-  if (saved && scripts[saved.pattern]) { pattern = saved.pattern; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === pattern)); }
-  layout(); window.addEventListener('resize', layout);
-  if (window.ResizeObserver) new ResizeObserver(layout).observe($('#cupwrap'));
+  if (saved && (saved.pattern === 'heart' || saved.pattern === 'rosetta' || saved.pattern === 'free')) { pattern = saved.pattern; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === pattern)); }
+  syncCfg(); layout(); window.addEventListener('resize', layout);
+  if (window.ResizeObserver) new ResizeObserver(layout).observe($('#stage'));
   startDemo(); requestAnimationFrame(frame);
 }
-window.__dp = { PRM, scripts, run(name, p) { pattern = name; if (p) Object.assign(PRM, p); startDemo(); while (state === 'demo') advance(DT); for (let i = 0; i < 60; i++) advance(DT); dirty = true; return scorePour(name === 'free' ? 'heart' : name); }, get state() { return state; }, get D() { return D; }, ND };
+window.__dp = { PRM, ST, run(name) { pattern = name; startDemo(); let n = 0; while (state === 'demo' && n++ < 4000) advance(DT); for (let i = 0; i < 60; i++) advance(DT); dirty = true; return Object.assign(scorePour(name === 'free' ? 'heart' : name), { pourTime, vol, jug }); },
+  get state() { return state; }, get D() { return D; }, ND, pose: () => ({ tilt, px, py, pz, vol, jug, Q: ST.Q, w: ST.w, Fr: ST.Fr }) };
 try { window.claude?.hot?.snapshot?.(() => ({ pattern })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 })();
