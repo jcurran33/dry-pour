@@ -21,13 +21,13 @@ const fountain = Fr => Fr >= 3 ? 2.46 * Fr : Fr >= 1 ? .82 * Fr * Fr : .81 * Mat
 
 /* ───────────── game state ───────────── */
 let pattern = 'heart', mode = 'touch', state = 'idle';
-let vol = ESP_ML, jug = JUG_ML, tilt = 0, clock = 0, restT = 0, uprightT = 0, pourTime = 0, artT = 0, flowed = false;
+let vol = ESP_ML, jug = JUG_ML, tilt = 0, clock = 0, restT = 0, downT = 0, uprightT = 0, pourTime = 0, artT = 0, flowed = false;
 const HOME = { x: 0, y: 2.2, z: 8 };
 const tip = { x: 0, y: 2.2, z: 8 };                       // spout tip: x right, y toward the jug (the stream is thrown toward -y), z above the rim
 const SF = { h: 0, zs: 0, a: 1, unit: 9 };                // liquid surface: depth, height relative to the rim, radius, cm per sim unit
 let lx = .5, ly = .5, svx = 0, svy = 0, dirty = true, replay = null;
 const ST = { Q: 0, head: 0, v0h: 0, v0z: 0, fall: 0, tf: 0, thr: 0, vz: 0, v: 0, r: 0, Fr: 0, w: 0, fa: 0, depth: 0 };
-const best = {}, cfg = { scale: 1, auto: false, invX: false, invY: false, invZ: false, rec: false, ease: true, cam: true };
+const best = {}, cfg = { scale: 1, auto: false, invX: false, invY: false, invZ: false, rec: false, ease: true, cam: true, steady: true };
 try { Object.assign(best, JSON.parse(localStorage.getItem('drypour.best3') || '{}')); Object.assign(cfg, JSON.parse(localStorage.getItem('drypour.cfg3') || '{}')); cfg.rec = false; } catch (e) {}
 const saveCfg = () => { try { localStorage.setItem('drypour.cfg3', JSON.stringify(cfg)); } catch (e) {} };
 
@@ -77,12 +77,15 @@ function advance(dt) {
   if (state === 'ready') { uprightT = tilt < 28 && mo.gyro < 90 ? uprightT + dt : 0; if (uprightT > .6) beginPour(); }
   else if (state === 'pouring') {
     restT = ST.Q > 0 ? 0 : restT + dt;
-    if (vol >= CUP_ML - .5 || jug <= 4 || (fillNow() > .6 && restT > 1.4)) finish();
+    downT = flowed && tilt < 12 ? downT + dt : 0;
+    // The pour ends when the cup is full or the jug is empty, or when you press Finish. Easing off or pausing never ends it. The one
+    // shortcut: with the cup nearly full already, standing the jug upright for four seconds counts as putting it down.
+    if (vol >= CUP_ML - .5 || jug <= 4 || (downT > 4 && fillNow() > .85) || (replay && replay.done && downT > 1)) finish();
   } else if (state === 'settling') { restT += dt; if (restT > .9) showScore(); }
 }
 
 function newCup() {
   resetCup(); vol = ESP_ML; jug = JUG_ML; tilt = 0; tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; lx = .5; ly = .5; svx = svy = 0; flowed = false;
-  clock = restT = uprightT = pourTime = artT = 0; ST.Q = ST.fa = ST.w = ST.depth = 0; surfUpdate(); dirty = true;
+  clock = restT = downT = uprightT = pourTime = artT = 0; ST.Q = ST.fa = ST.w = ST.depth = 0; surfUpdate(); dirty = true;
 }
 function finish() { state = 'settling'; restT = 0; if (rec.on) { rec.on = false; rec.done = true; } refreshUI(); }

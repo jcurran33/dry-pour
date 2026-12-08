@@ -5,7 +5,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const [pat, dir, fpsArg] = process.argv.slice(2), fps = +(fpsArg || 20), step = 1000 / fps;
   fs.mkdirSync(dir, { recursive: true });
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2 });
-  await p.clock.install({ time: 0 }); await p.goto('file://' + require('path').resolve(__dirname, '..', 'index.html')); await p.clock.pauseAt(1000); await p.clock.runFor(300);
+  await p.clock.install({ time: 0 }); await p.goto('file://' + require('path').resolve(__dirname, '..', 'index.html')); await p.clock.pauseAt(5000); await p.clock.runFor(300);
   await p.click(`#patterns button[data-p="${pat}"]`); await p.clock.runFor(100);
   await p.click('#watch');
   let n = 0, done = 0;

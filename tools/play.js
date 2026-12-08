@@ -1,5 +1,5 @@
 // Deterministic player: moves the simulated phone through a list of hand movements and records what the app does.
-// node play.js <pour.json> <out-prefix> [key=value ...]   keys: cam=1|0|{json}  sway=X lens=X drop=X camfps=N (simulated camera: head sway, lens mismatch, missed frames, frame rate)  shots=t1,t2,..  frames=dir  fps=15  tail=2.5  log=0.5  seed=N  noise=X  ios=1  ease=0|1
+// node play.js <pour.json> <out-prefix> [key=value ...]   keys: cam=1|0|{json}  lens=X drop=X camfps=N bench=cm tex=bench|plain blur=X camdelay=s (simulated back camera: lens mismatch, missed frames, frame rate, distance to the surface under the phone, how much detail it has, motion blur, delay)  warm=1 (pour once first, so the lens is already learned)  shots=t1,t2,..  frames=dir  fps=15  tail=2.5  log=0.5  seed=N  noise=X  ios=1  ease=0|1
 const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
@@ -8,7 +8,7 @@ const fs = require('fs');
   const pour = JSON.parse(fs.readFileSync(file, 'utf8'));
   const opt = Object.assign({}, pour.opt || {});
   if (kv.cam) opt.cam = kv.cam === '1' ? (opt.cam || true) : kv.cam === '0' ? false : JSON.parse(kv.cam); if (kv.seed) opt.seed = +kv.seed;
-  for (const [k, o] of [['sway', 'sway'], ['lens', 'fm'], ['drop', 'drop'], ['camfps', 'fps']]) if (kv[k] && opt.cam) opt.cam = Object.assign({}, opt.cam === true ? {} : opt.cam, { [o]: +kv[k] }); if (kv.noise) opt.noise = +kv.noise; if (kv.ios) opt.ios = true;
+  for (const [k, o] of [['lens', 'fm'], ['drop', 'drop'], ['camfps', 'fps'], ['bench', 'h'], ['blur', 'blur'], ['tex', 'tex'], ['camdelay', 'delay']]) if (kv[k] && opt.cam) opt.cam = Object.assign({}, opt.cam === true ? {} : opt.cam, { [o]: k === 'tex' ? kv[k] : +kv[k] }); if (kv.noise) opt.noise = +kv.noise; if (kv.ios) opt.ios = true;
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: kv.dsf ? +kv.dsf : 2 });
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
@@ -16,7 +16,12 @@ const fs = require('fs');
   await p.goto(kv.url || 'file://' + require('path').resolve(__dirname, '..', 'index.html'));
   await p.clock.runFor(200);
   if (kv.prm) await p.evaluate(o => Object.assign(__dp.PRM, o), JSON.parse(kv.prm));
+  if (kv.fus) await p.evaluate(o => Object.assign(__dp.fus, o), JSON.parse(kv.fus));
   const clip = kv.clip ? { x: 50, y: 262, width: 310, height: 280 } : undefined;
+  if (kv.warm && opt.cam) {       // a first pour, thrown away: what the app learned about the lens in it is kept, as it is on a real phone
+    await p.evaluate(([pt, cmds, o]) => { __dp.setPattern(pt); __dp.startReplay(cmds, o, 'Claude'); }, [pour.pattern, pour.cmds, opt]);
+    for (let i = 0; i < 200; i++) { await p.clock.runFor(250); if (await p.evaluate(() => !__dp.replay)) break; }
+    await p.clock.runFor(500); opt.cam = Object.assign({}, opt.cam === true ? {} : opt.cam, { keep: true }); }
   const T = await p.evaluate(([pt, cmds, o, ease]) => { if (ease != null) __dp.cfg.ease = ease === '1'; __dp.setPattern(pt); __dp.startReplay(cmds, o, 'Claude'); return __dp.replay.T; }, [pour.pattern, pour.cmds, opt, kv.ease]);
   const shots = (kv.shots || '').split(',').filter(Boolean).map(Number), tail = kv.tail ? +kv.tail : 0, logEvery = kv.log ? +kv.log : .5;
   const fdir = kv.frames, fstep = 1000 / (kv.fps ? +kv.fps : 15); if (fdir) fs.mkdirSync(fdir, { recursive: true });

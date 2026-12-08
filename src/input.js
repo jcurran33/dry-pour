@@ -28,8 +28,8 @@ window.addEventListener('keydown', e => {
    The top edge of the phone is the spout. Orientation is measured directly and does not drift: the angle of the long axis from
    vertical is the jug's tilt, and because the spout sits a lever arm from the middle of the phone, tipping and twisting the wrist
    carry it forward, down and sideways exactly as they would on a jug.
-   Where the phone is in space has to be worked out. Without a camera fix it comes from the accelerometer (below), which can follow
-   a deliberate move or a wiggle but not a slow drift. With a camera fix (cam), position is measured and simply used. */
+   Where the phone is in space has to be worked out. Without the camera it comes from the accelerometer (below), which can follow
+   a deliberate move or a wiggle but not a slow drift. With the back camera following the bench (cam), position is measured. */
 function makeAxis(o) { return { o, b: 0, lp: 0, v: 0, p: 0, on: false, calm: 0, T: 0, fix: 0, buf: new Float32Array(18), bi: 0 }; }
 // One axis, integrated move by move. A hand move starts and ends at rest, so: learn the sensor's bias while it is still, notice a move
 // as soon as acceleration appears (keeping the last 0.3 s so its beginning is not lost), integrate while it lasts, and when it stops
@@ -67,12 +67,13 @@ function trackStep(T, a, gyro, dt) {
   // forward and back is not taken from the accelerometer at all: the same gravity leak swamps a slow push or retreat (see readInput)
   strokeStep(T.up, a[2], dt);
 }
-const mo = { on: false, seen: 0, a: 0, b: 90, g: 0, sgn: 1, sgnAcc: 0, F0: [0, 1], raw0: [0, 0, 0], tr: null, acc: [0, 0, 0], gyro: 0, hz: 60 };
-const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, sim: false, p: [0, 0, 0], ref: null, F: null, tcap: 0, seen: -9, n: 0, frames: 0, err: '', dist: 0 };
+const mo = { on: false, seen: 0, a: 0, b: 90, g: 0, sgn: 1, sgnAcc: 0, F0: [0, 1], raw0: [0, 0, 0], tr: null, acc: [0, 0, 0], dv: [0, 0, 0], gyro: 0, hz: 60 };
+const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, sim: false, run: 0, p: [0, 0, 0], ref: null, F: null, u0: null, l0: null, H: 25, tcap: 0, seen: -9, n: 0, frames: 0, err: '' };
 const ohist = [];                             // the last half second of orientation readings, so a camera frame can be matched to the pose it was taken in
-const fus = { e: [0, 0, 0], r: [0, 0, 0], l: [0, 0, 0], h: [], camT: 0, nref: 0 };   // the blended estimate of spout travel since first flow
+const fus = { e: [0, 0, 0], r: [0, 0, 0], l: [0, 0, 0], h: [], buf: [], S: null, a0: [0, 0, 0], camT: 0, lastT: 0, T: .15, kv: 1 };   // the blended estimate of spout travel since first flow
 const rec = { on: false, done: false, rows: [], t0: 0, n: 0 };
 let autoZ = 8, eased = 0, strike = false;
+const std = { lp: [0, 0], bk: [0, 0] };
 const rot = () => rotOf(mo.a, mo.b, mo.g);
 function rotOf(al, be, ga) {
   const d = Math.PI / 180, ca = Math.cos(al * d), sa = Math.sin(al * d), cb = Math.cos(be * d), sb = Math.sin(be * d), cg = Math.cos(ga * d), sg = Math.sin(ga * d);
@@ -104,11 +105,13 @@ function onMotion(e) {
   const k = dt / 20; let f0x = mo.F0[0] + (o.F[0] - mo.F0[0]) * k, f0y = mo.F0[1] + (o.F[1] - mo.F0[1]) * k; const n = Math.hypot(f0x, f0y) || 1; mo.F0 = [f0x / n, f0y / n];
   const lat = (wE * mo.F0[1] - wN * mo.F0[0]) * (cfg.invX ? -1 : 1), fwd = (wE * mo.F0[0] + wN * mo.F0[1]) * (cfg.invY ? -1 : 1), upA = wU * (cfg.invZ ? -1 : 1);
   mo.acc = [lat, fwd, upA];
+  for (let i = 0; i < 3; i++) mo.dv[i] += mo.acc[i] * cfg.scale * dt;
+  if (cam.on) sclMotion([wE, wN, wU], o, dt);
   if (mo.tr && state === 'pouring') trackStep(mo.tr, [lat * cfg.scale, fwd * cfg.scale, upA * cfg.scale], mo.gyro, dt);
   if (rec.on && (rec.n++ & 1) && rec.rows.length < 900) {
     const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
     rec.rows.push([Math.round(performance.now() - rec.t0), r1(mo.a), r1(mo.b), r1(mo.g), r2(a && a.x != null ? a.x : 0), r2(a && a.x != null ? a.y : 0), r2(a && a.x != null ? a.z : 0),
-      r2(gI ? gI.x : 0), r2(gI ? gI.y : 0), r2(gI ? gI.z : 0), Math.round(mo.gyro), Math.round(tilt), Math.round(tip.x * 10), Math.round(tip.y * 10), Math.round(tip.z * 10), Math.round(ST.Q)]);
+      r2(gI ? gI.x : 0), r2(gI ? gI.y : 0), r2(gI ? gI.z : 0), Math.round(mo.gyro), Math.round(tilt), Math.round(tip.x * 10), Math.round(tip.y * 10), Math.round(tip.z * 10), Math.round(ST.Q), cam.on ? TK.n : -1, Math.round(cam.H), Math.round(cam.p[1] * 10), Math.round(cam.p[2] * 10)]);
   }
 }
 function listen() { if (!mo.on) { window.addEventListener('deviceorientation', onOrient); window.addEventListener('devicemotion', onMotion); mo.on = true; } }
@@ -131,36 +134,41 @@ function rawSpout(o) {
 function onFirstFlow() {
   if (mode !== 'tilt' || !mo.tr) return;
   mo.raw0 = rawSpout(rot()); off.x = off.y = off.z = 0; eased = 0; strike = false; autoZ = HOME.z;
-  fus.e = [0, 0, 0]; fus.r = mo.raw0.slice(); fus.l = [0, JUG.L * spoutAxis(rot())[1], JUG.L * spoutAxis(rot())[2]]; fus.h = []; fus.nref = 0; cam.ref = null; cam.F = mo.F0.slice(); cam.seen = -9;
+  fus.e = [0, 0, 0]; fus.r = mo.raw0.slice(); fus.l = spoutAxis(rot()).map(v => JUG.L * v); std.lp = [0, 0]; std.bk = [0, 0]; fus.S = null; fus.a0 = [0, 0, 0]; fus.buf = []; fus.h = []; cam.ref = null; cam.u0 = null; cam.seen = -9; cam.tFlow = tNow();
 }
-// Blend: follow the motion sensors from moment to moment (they are quick), and keep pulling the result onto the camera's measurement
-// (it is slower but does not drift). Each camera sighting is compared with where the estimate was when that frame was taken.
+// Blend. While the camera can see the bench, the estimate is built the way a navigation filter builds one. The motion sensors'
+// acceleration is added up into speed and travel from moment to moment: quick, but it wanders within a second. Every camera
+// sighting corrects the travel, the speed and the sensors' slow lean: exact, but a tenth of a second old by the time it has been
+// measured. So the correction is made to where the phone was when the frame was taken, and the sensors' record of the tenth of a
+// second since is replayed on top to get to now. Without the camera, the estimate is what motion sensors alone can give.
 const camLive = () => cam.on && cam.ok && camAge() < 1.2;
+function fusRun(S, t1) {          // carry a state forward through the recorded sensor readings up to time t1
+  for (const q of fus.buf) { if (q.t <= S.t) continue; if (q.t > t1) break;
+    for (let i = 0; i < 3; i++) { S.v[i] = clamp(S.v[i] + q.dv[i] - S.a[i] * q.dt, -150, 150); S.p[i] += S.v[i] * q.dt + q.dl[i]; } S.t = q.t; }
+}
 function fuse(o, dt) {
-  const r = rawSpout(o), e = fus.e, t = tNow(), fresh = cam.on && cam.ok && camAge() < .35;
-  // Without the camera the app has to guess how tipping the phone moves its top edge (it assumes the phone turns about its middle).
-  // With the camera that guess is dropped for forward and height: the camera sits at the top edge and sees where it really went,
-  // so a jug tipped about its spout, as a barista tips one, stays where it is.
-  const lev = [0, JUG.L * spoutAxis(o)[1], JUG.L * spoutAxis(o)[2]];
-  for (let i = 0; i < 3; i++) { e[i] += r[i] - fus.r[i] - (fresh ? lev[i] - fus.l[i] : 0); fus.r[i] = r[i]; fus.l[i] = lev[i]; }
-  if (fresh) {
-    let h = null; for (let i = fus.h.length - 1; i >= 0; i--) if (fus.h[i].t <= cam.tcap) { h = fus.h[i]; break; }
-    if (!h) return keep(e, t);                                   // a frame from before the pour began
-    const was = h.e;
-    // The camera's zero is settled over its first dozen sightings, not taken from one: a single frame is too jittery to anchor to.
-    if (cam.tcap !== fus.camT && fus.nref < 12) {
-      fus.nref++; if (!cam.ref) cam.ref = [0, 0, 0];
-      for (let i = 0; i < 3; i++) cam.ref[i] += (cam.p[i] - was[i] - cam.ref[i]) / fus.nref;
-    }
+  const r = rawSpout(o), e = fus.e, t = tNow(), seen = cam.on && cam.ok && camAge() < .35, Yu = spoutAxis(o), lev = [JUG.L * Yu[0], JUG.L * Yu[1], JUG.L * Yu[2]];
+  // the sensors sit in the middle of the phone; the spout is its top edge, so its travel is the middle's plus the swing of the top about it
+  fus.buf.push({ t, dt, dv: mo.dv.map(v => v * 100), dl: [lev[0] - fus.l[0], lev[1] - fus.l[1], lev[2] - fus.l[2]] }); mo.dv = [0, 0, 0]; if (fus.buf.length > 40) fus.buf.shift();
+  let S = fus.S;
+  if (seen && cam.tcap !== fus.camT) {
     fus.camT = cam.tcap;
-    // A disagreement of a few millimetres is mostly the camera's jitter and your head moving, not the jug, and is all but ignored,
-    // so a jug held still stays still. A larger one is real movement and is taken up quickly, the faster the larger it is.
-    const tau = [1, 1, .4], dead = [.5, .5, .6], sig = [.6, .6, 1.5];
-    for (let i = 0; i < 3; i++) {
-      const er = cam.p[i] - cam.ref[i] - was[i], e2 = er * er, c = er * Math.min(.5, (1 - Math.exp(-dt / tau[i])) * e2 / (e2 + dead[i] * dead[i]) * (1 + e2 / (sig[i] * sig[i])));
-      e[i] += c; for (const q of fus.h) q.e[i] += c;
+    let h = null; for (let i = fus.h.length - 1; i >= 0; i--) if (fus.h[i].t <= cam.tcap) { h = fus.h[i]; break; }
+    if (h) {
+      // The camera's zero: where it says the phone was, against where the estimate was, at the start of the pour.
+      if (!cam.ref) cam.ref = [cam.p[0] - h.e[0], cam.p[1] - h.e[1], cam.p[2] - h.e[2]];
+      if (!S) S = fus.S = { t: h.t, p: h.e.slice(), v: [0, 0, 0], a: fus.a0.slice() };
+      fusRun(S, cam.tcap);
+      const d = clamp(cam.tcap - fus.lastT, .01, .1), T = fus.T, wg = 1 / (1 + mo.gyro * mo.gyro / 6400), kp = wg * Math.min(.8, 3 * d / T), kv = wg * 3 * d / (T * T), ka = wg * fus.kv * d / (T * T * T);     // trusted less while the phone turns fast
+      for (let i = 0; i < 3; i++) { const er = cam.p[i] - cam.ref[i] - S.p[i]; S.p[i] += kp * er; S.v[i] += kv * er; S.a[i] = clamp(S.a[i] - ka * er, -80, 80); }
+      fus.lastT = cam.tcap;
     }
   }
+  if (!seen && S) { fus.a0 = S.a.slice(); S = fus.S = null; }
+  if (S) { const N = { t: S.t, p: S.p.slice(), v: S.v.slice(), a: S.a }; fusRun(N, t); for (let i = 0; i < 3; i++) e[i] = N.p[i]; }
+  // sensors alone: quick sideways travel and whole up-and-down moves are measured, the rest is a guess from how the phone is tipped
+  else for (let i = 0; i < 3; i++) e[i] += r[i] - fus.r[i];
+  for (let i = 0; i < 3; i++) { fus.r[i] = r[i]; fus.l[i] = lev[i]; }
   return keep(e, t);
 }
 function keep(e, t) { fus.h.push({ t, e: e.slice() }); if (fus.h.length > 24) fus.h.shift(); return e; }
@@ -171,6 +179,12 @@ function readInput(dt) {
   const o = rot(), tr = mo.tr; tilt = readTilt();
   if (state !== 'pouring' || !tr || !flowed) { tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; return; }
   const e = fuse(o, dt); let dx = e[0], dy = e[1], dz = e[2];
+  // A steady hand. Nobody can hold a phone in the air as still as a jug resting near a cup: it drifts a few millimetres without the
+  // pourer meaning it to. Slow sideways and forward drift of under 3 mm is therefore not passed on to the spout. Quick movement
+  // (a wiggle) and anything larger go through.
+  if (cfg.steady) { const k = 1 - Math.exp(-dt / .4), W = .3, s = [dx, dy];
+    for (let i = 0; i < 2; i++) { std.lp[i] += (s[i] - std.lp[i]) * k; std.bk[i] = clamp(std.bk[i], std.lp[i] - W, std.lp[i] + W); s[i] += std.bk[i] - std.lp[i]; }
+    dx = s[0]; dy = s[1]; }
   if (!camLive()) {
     // Without the camera, motion sensors cannot measure the arm sliding forward or back, so the app does that part of the travel:
     // it eases the jug back while a rosetta is being laid, and carries it forward through the pattern once you lift to finish.

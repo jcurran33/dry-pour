@@ -11,9 +11,13 @@ heart s8 seed=8
 heart n2a seed=11 noise=2
 heart n2b seed=12 noise=2
 heart ios ios=1
-heart sway2 sway=1
-heart lenswide lens=1.15
-heart lensnarrow lens=0.9
+heart lenswide lens=0.9
+heart lensnarrow lens=1.12
+heart lenslearned warm=1
+heart bench35 bench=35
+heart floor95 bench=95
+heart plain tex=plain
+heart blur2 blur=2
 heart drop30 drop=0.3
 heart fps15 camfps=15
 heart nocam cam=0
@@ -34,9 +38,13 @@ rosetta s8 seed=8
 rosetta n2a seed=11 noise=2
 rosetta n2b seed=12 noise=2
 rosetta ios ios=1
-rosetta sway2 sway=1
-rosetta lenswide lens=1.15
-rosetta lensnarrow lens=0.9
+rosetta lenswide lens=0.9
+rosetta lensnarrow lens=1.12
+rosetta lenslearned warm=1
+rosetta bench35 bench=35
+rosetta floor95 bench=95
+rosetta plain tex=plain
+rosetta blur2 blur=2
 rosetta drop30 drop=0.3
 rosetta fps15 camfps=15
 rosetta nocam cam=0
@@ -48,3 +56,4 @@ ctl_heart_never_lowered c
 ctl_heart_never_tilted_past_40 c
 ctl_heart_no_lift_and_cut c
 ctl_rosetta_no_wiggle c
+ctl_heart_paused_7s_upright c

@@ -126,7 +126,7 @@ footer{display:grid;gap:8px}
 
   <main id="stage">
     <canvas id="scene" aria-label="The cup and the jug. The spout tip is where you aim; the number beside the stream is its height above the milk."></canvas>
-    <div class="chips"><div class="chip" id="tag" hidden></div><div class="chip" id="foam">No flow</div><div class="chip" id="track">Touch</div><canvas id="camview" width="66" height="88" hidden aria-label="What the front camera is tracking"></canvas></div>
+    <div class="chips"><div class="chip" id="tag" hidden></div><div class="chip" id="foam">No flow</div><div class="chip" id="track">Touch</div><canvas id="camview" width="66" height="88" hidden aria-label="What the back camera is following"></canvas></div>
     <dl id="stats"><dt>Tilt</dt><dd id="sTilt">0°</dd><dt>Above milk</dt><dd id="sZ">8.0 cm</dd><dt>Flow</dt><dd id="sQ">0 ml/s</dd></dl>
     <div class="gauge live" id="gTilt" tabindex="0" role="slider" aria-label="Jug tilt in degrees" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
       <div class="ticks"></div><div class="name">Tilt</div><div class="needle"></div><div class="val">0°</div>
@@ -172,9 +172,10 @@ footer{display:grid;gap:8px}
     <ul class="rows" id="sensRows"></ul>
     <div class="opts">
       <label><span style="flex:none">Movement scale <b id="scaleVal">100%</b></span><input type="range" id="cfgScale" min="50" max="250" step="10" value="100"></label>
-      <label><input type="checkbox" id="cfgCam"> Use the front camera to measure where the phone is (the picture stays on this phone)</label>
+      <label><input type="checkbox" id="cfgCam"> Use the back camera to measure where the phone is: it watches the bench under the phone (the picture stays on this phone)</label>
       <label><input type="checkbox" id="cfgAuto"> Set height for me (tilt and wiggle only)</label>
       <label><input type="checkbox" id="cfgEase"> Without the camera, move the jug forward and back for me</label>
+      <label><input type="checkbox" id="cfgSteady"> Steady hand: ignore slow drift of under 3 mm sideways or forward</label>
       <label><input type="checkbox" id="cfgInvZ"> Flip up and down</label>
       <label><input type="checkbox" id="cfgInvX"> Flip left and right</label>
       <label><input type="checkbox" id="cfgInvY"> Flip forward and back</label>

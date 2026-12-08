@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs every proof pour (repeats, noise seeds, doubled noise, iPhone sign convention, camera faults, controls) and writes proof/results.txt.
+# Runs every proof pour (repeats, noise seeds, doubled noise, iPhone sign convention, camera conditions, controls) and writes proof/results.txt.
 # Needs Node with Playwright and its Chromium. Usage: tools/proof.sh [output-dir-for-pictures]
 cd "$(dirname "$0")/.." || exit 1
 OUT=${1:-/tmp/drypour-proof}; mkdir -p "$OUT"; export OUT
