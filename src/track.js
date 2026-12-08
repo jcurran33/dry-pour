@@ -6,8 +6,8 @@
    slide together (the phone moved sideways or forward) or spread and shrink about the point under the camera (it moved down or up).
    Fitting that to all the patches gives the phone's movement in three directions as a fraction of its starting height.
    Patches that disagree with the rest (things standing up off the surface, anything moving) are dropped. */
-const TK = { f: 0, prev: null, pts: [], map: false, z: [1, 0], b: [0, 0], Z0: [1, 0], B0: [0, 0], A: 1, Bt: [0, 0], rot: 0, n: 0, rms: 0, frames: 0, maps: 0, ang: 0, zl: null, bl: null, ko: null, kn: 0, kz: null, kb: null, J: [0, 0, 0, 0, 0, 0, 0], Jn: 0, fk0: 0 };
-function tkReset() { TK.prev = null; TK.pts = []; TK.map = false; TK.z = [1, 0]; TK.b = [0, 0]; TK.Z0 = [1, 0]; TK.B0 = [0, 0]; TK.A = 1; TK.Bt = [0, 0]; TK.rot = 0; TK.n = 0; TK.frames = 0; TK.maps = 0; TK.zl = TK.bl = null; TK.ko = null; }
+const TK = { f: 0, prev: null, pts: [], map: false, z: [1, 0], b: [0, 0], Z0: [1, 0], B0: [0, 0], A: 1, Bt: [0, 0], rot: 0, n: 0, rms: 0, frames: 0, maps: 0, ang: 0, zl: null, bl: null, ko: null, kn: 0, kz: null, kb: null, J: [0, 0, 0, 0, 0, 0, 0], Jn: 0, fk0: 0, scr: 0, off: 0, Ja: [0, 0, 0, 0], Jan: 0, po: null, swap: false };
+function tkReset() { TK.prev = null; TK.pts = []; TK.map = false; TK.z = [1, 0]; TK.b = [0, 0]; TK.Z0 = [1, 0]; TK.B0 = [0, 0]; TK.A = 1; TK.Bt = [0, 0]; TK.rot = 0; TK.n = 0; TK.frames = 0; TK.maps = 0; TK.zl = TK.bl = null; TK.ko = null; TK.po = null; TK.swap = false; }
 function tkPyr(g, w, h) {
   const L = [{ d: g, w, h }];
   for (let k = 0; k < 2; k++) {
@@ -69,12 +69,35 @@ function tkDetect(P, pts, max) {
   add.sort((p, q) => best[q] - best[p]);
   for (const c of add) { if (pts.length >= max) break; pts.push({ x: bx[c] * 2 + 1, y: by[c] * 2 + 1, q: null, n: null, wt: 0, bad: 0, kx: null, ky: null }); }
 }
+// picture directions (right, up) to the phone's own (toward its right edge, toward its top edge) and back, for a picture that arrives
+// turned by a quarter turns
+const tkDir = (a, sx, sy) => a === 90 ? [sy, -sx] : a === 270 ? [-sy, sx] : a === 180 ? [-sx, -sy] : [sx, sy];
+const tkScr = (a, dx, dy) => a === 90 ? [-dy, dx] : a === 270 ? [dy, -dx] : a === 180 ? [-dx, -dy] : [dx, dy];
+/* Which way up do the pictures arrive? Browsers turn the camera's picture to suit the screen, and not all in the same way. It can be
+   checked: when the phone turns, the gyroscope says exactly how everything in the picture should shift. That shift is predicted for
+   each of the four possible ways up and compared with how the patches really moved. The way that keeps predicting best is the truth. */
+function tkTurnReset() { TK.off = 0; TK.Ja = [0, 0, 0, 0]; TK.Jan = 0; TK.scr = 0; TK.ang = 0; }
+function tkVote(x0, y0, x1, y1, po, o, f, cx, cy) {
+  const sx = (x0 - cx) / f, sy = -(y0 - cy) / f;
+  for (let k = 0; k < 4; k++) { const a = (TK.scr + 90 * k) % 360, d = tkDir(a, sx, sy);
+    const w0 = po.X[0] * d[0] + po.Y[0] * d[1] - po.Zc[0], w1 = po.X[1] * d[0] + po.Y[1] * d[1] - po.Zc[1], w2 = po.X[2] * d[0] + po.Y[2] * d[1] - po.Zc[2];
+    const ez = -(w0 * o.Zc[0] + w1 * o.Zc[1] + w2 * o.Zc[2]); let e2 = 400;
+    if (ez > .1) { const s = tkScr(a, (w0 * o.X[0] + w1 * o.X[1] + w2 * o.X[2]) / ez, (w0 * o.Y[0] + w1 * o.Y[1] + w2 * o.Y[2]) / ez), ux = cx + s[0] * f - x1, uy = cy - s[1] * f - y1; e2 = Math.min(400, ux * ux + uy * uy); }
+    TK.Ja[k] += e2; }
+  TK.Jan++;
+}
+function tkTurn() {
+  if (TK.Jan < 300) return;
+  let m = 0; for (let k = 1; k < 4; k++) if (TK.Ja[k] < TK.Ja[m]) m = k;
+  const cur = TK.off / 90;
+  if (m !== cur && TK.Ja[m] < .5 * TK.Ja[cur]) { TK.off = m * 90; TK.ang = (TK.scr + TK.off) % 360; TK.swap = true; }
+  if (TK.Jan > 3000) { for (let k = 0; k < 4; k++) TK.Ja[k] *= .5; TK.Jan *= .5; }
+}
 // where in the picture a spot on the surface shows up (the reverse of the step in tkFrame that turns patches into spots)
 function tkPix(o, n0, n1, f, cx, cy) {
   const dz = -(o.Zc[0] * n0 + o.Zc[1] * n1 - o.Zc[2]); if (dz < .05) return null;
-  const dx = (o.X[0] * n0 + o.X[1] * n1 - o.X[2]) / dz, dy = (o.Y[0] * n0 + o.Y[1] * n1 - o.Y[2]) / dz, a = TK.ang;
-  const sx = a === 90 ? -dy : a === 270 ? dy : a === 180 ? -dx : dx, sy = a === 90 ? dx : a === 270 ? -dx : a === 180 ? -dy : dy;
-  return [cx + sx * f, cy - sy * f];
+  const s = tkScr(TK.ang, (o.X[0] * n0 + o.X[1] * n1 - o.X[2]) / dz, (o.Y[0] * n0 + o.Y[1] * n1 - o.Y[2]) / dz);
+  return [cx + s[0] * f, cy - s[1] * f];
 }
 function tkKey(o) { TK.ko = o; TK.kn = TK.frames; TK.kz = TK.z.slice(); TK.kb = TK.b.slice(); for (const p of TK.pts) { p.kx = p.x; p.ky = p.y; } }
 // after the surface was lost and found again: carry on from where the rest of the app worked out the phone had got to meanwhile
@@ -84,7 +107,7 @@ function tkAnchor(A, Bx, By) {
 }
 // a place in the picture as a spot on a level surface one unit below the camera, for a lens of focal length f
 function tkRay(x, y, o, f, cx, cy) {
-  const a = TK.ang, sx = (x - cx) / f, sy = -(y - cy) / f, dx = a === 90 ? sy : a === 270 ? -sy : a === 180 ? -sx : sx, dy = a === 90 ? -sx : a === 270 ? sx : a === 180 ? -sy : sy;
+  const d = tkDir(TK.ang, (x - cx) / f, -(y - cy) / f), dx = d[0], dy = d[1];
   const wx = o.X[0] * dx + o.Y[0] * dy - o.Zc[0], wy = o.X[1] * dx + o.Y[1] * dy - o.Zc[1], wz = o.X[2] * dx + o.Y[2] * dy - o.Zc[2], c = -wz / Math.hypot(wx, wy, wz);
   return c > .5 ? [-wx / wz, -wy / wz, c * c] : null;      // anything nearer the horizon is no use
 }
@@ -116,18 +139,21 @@ function tkCal(o, w, h) {
 }
 // one picture: g = brightness of each pixel, o = the phone's orientation when it was taken. Returns true while the surface is being followed.
 function tkFrame(g, w, h, o) {
+  if (TK.swap) { tkReset(); tkCalReset(); }                  // the pictures turned out to arrive another way up: start afresh with that
   const f = TK.f = CAMK.fk * Math.max(w, h), cx = w / 2, cy = h / 2, P = tkPyr(g, w, h); TK.frames++;
   if (TK.prev && TK.prev[0].w === w && TK.prev[0].h === h) {
     // Where should each patch be now? The phone's turning is known exactly from its sensors, and its travel is assumed to carry on as
     // in the last frame. Starting the search there is what keeps hold of the surface through a fast drop or a quick tip of the jug.
     const keep = [], z0 = TK.map ? TK.z : [1, 0], b0 = TK.map ? TK.b : [0, 0], go = TK.map && TK.zl;
     const z1 = go ? [2 * z0[0] - TK.zl[0], 2 * z0[1] - TK.zl[1]] : z0, b1 = go ? [2 * b0[0] - TK.bl[0], 2 * b0[1] - TK.bl[1]] : b0, m1 = z1[0] * z1[0] + z1[1] * z1[1] || 1;
+    // how far the phone turned since the last picture: between about half a degree and four is a clean test of which way up pictures arrive
+    const po = TK.po, tn = po ? Math.max(1 - (o.Zc[0] * po.Zc[0] + o.Zc[1] * po.Zc[1] + o.Zc[2] * po.Zc[2]), 1 - (o.Y[0] * po.Y[0] + o.Y[1] * po.Y[1] + o.Y[2] * po.Y[2])) : 0, vote = tn > 5.5e-5 && tn < 2.5e-3; let nvt = 0;
     for (const p of TK.pts) {
-      let g0x = 0, g0y = 0;
+      let g0x = 0, g0y = 0; const x0 = p.x, y0 = p.y;
       if (p.n) { const qx = z0[0] * p.n[0] - z0[1] * p.n[1] + b0[0] - b1[0], qy = z0[1] * p.n[0] + z0[0] * p.n[1] + b0[1] - b1[1], e = tkPix(o, (qx * z1[0] + qy * z1[1]) / m1, (qy * z1[0] - qx * z1[1]) / m1, f, cx, cy);
         if (e) { g0x = Math.max(-48, Math.min(48, e[0] - p.x)); g0y = Math.max(-48, Math.min(48, e[1] - p.y)); } }
-      const r = tkLK(TK.prev, P, p.x, p.y, g0x, g0y); if (r && r[2] < 16 && r[0] > 8 && r[1] > 8 && r[0] < w - 9 && r[1] < h - 9) { p.x = r[0]; p.y = r[1]; keep.push(p); } }
-    TK.pts = keep;
+      const r = tkLK(TK.prev, P, p.x, p.y, g0x, g0y); if (r && r[2] < 16 && r[0] > 8 && r[1] > 8 && r[0] < w - 9 && r[1] < h - 9) { p.x = r[0]; p.y = r[1]; keep.push(p); if (vote && nvt < 40) { nvt++; tkVote(x0, y0, r[0], r[1], po, o, f, cx, cy); } } }
+    TK.pts = keep; if (nvt) tkTurn();
   } else TK.pts = [];
   // each patch as a direction in the world, then as the spot where it meets a level surface one unit below the camera
   let nv = 0;
@@ -175,6 +201,6 @@ function tkFrame(g, w, h, o) {
   const Zt = [TK.Z0[0] * TK.z[0] - TK.Z0[1] * TK.z[1], TK.Z0[1] * TK.z[0] + TK.Z0[0] * TK.z[1]];
   TK.A = Math.hypot(Zt[0], Zt[1]); TK.rot = Math.atan2(Zt[1], Zt[0]); TK.Bt = [TK.B0[0] + TK.Z0[0] * TK.b[0] - TK.Z0[1] * TK.b[1], TK.B0[1] + TK.Z0[1] * TK.b[0] + TK.Z0[0] * TK.b[1]];
   if (TK.frames % 3 === 1 || TK.pts.length < 50) tkDetect(P, TK.pts, 130);
-  TK.prev = P;
-  return TK.map && TK.n >= 8;
+  TK.prev = P; TK.po = o;
+  return !TK.swap && TK.map && TK.n >= 8;
 }

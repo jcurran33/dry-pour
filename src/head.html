@@ -181,9 +181,10 @@ footer{display:grid;gap:8px}
       <label><input type="checkbox" id="cfgInvY"> Flip forward and back</label>
       <label><input type="checkbox" id="cfgRec"> Record sensors during the next pour</label>
     </div>
-    <p class="note" id="sensNote">If the jug on screen moves the wrong way, flip that direction here. To help tune it, record a pour, then copy the log and paste it back to Claude.</p>
+    <p class="note" id="sensNote">If the jug on screen moves the wrong way, flip that direction here. If the camera will not follow the bench, pour for a few seconds, then copy the camera report (numbers only, no pictures) and paste it back to Claude.</p>
     <div class="row">
       <button type="button" class="btn quiet" id="copyLog" disabled>Copy sensor log</button>
+      <button type="button" class="btn quiet" id="copyCam">Copy camera report</button>
       <button type="button" class="btn" id="sensClose" style="background:var(--ink);color:var(--milk)">Done</button>
     </div>
   </section>

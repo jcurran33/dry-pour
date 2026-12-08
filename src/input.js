@@ -68,7 +68,7 @@ function trackStep(T, a, gyro, dt) {
   strokeStep(T.up, a[2], dt);
 }
 const mo = { on: false, seen: 0, a: 0, b: 90, g: 0, sgn: 1, sgnAcc: 0, F0: [0, 1], raw0: [0, 0, 0], tr: null, acc: [0, 0, 0], dv: [0, 0, 0], gyro: 0, hz: 60 };
-const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, sim: false, run: 0, p: [0, 0, 0], ref: null, F: null, u0: null, l0: null, H: 25, tcap: 0, seen: -9, n: 0, frames: 0, err: '' };
+const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, sim: false, run: 0, vw: 0, vh: 0, fps: 0, cap: false, log: [], p: [0, 0, 0], ref: null, F: null, u0: null, l0: null, H: 25, tcap: 0, seen: -9, n: 0, frames: 0, err: '' };
 const ohist = [];                             // the last half second of orientation readings, so a camera frame can be matched to the pose it was taken in
 const fus = { e: [0, 0, 0], r: [0, 0, 0], l: [0, 0, 0], h: [], buf: [], S: null, a0: [0, 0, 0], camT: 0, lastT: 0, T: .15, kv: 1 };   // the blended estimate of spout travel since first flow
 const rec = { on: false, done: false, rows: [], t0: 0, n: 0 };
@@ -178,7 +178,9 @@ function readInput(dt) {
   }
   const o = rot(), tr = mo.tr; tilt = readTilt();
   if (state !== 'pouring' || !tr || !flowed) { tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; return; }
-  const e = fuse(o, dt); let dx = e[0], dy = e[1], dz = e[2];
+  const e = fuse(o, dt);
+  if (!(isFinite(e[0]) && isFinite(e[1]) && isFinite(e[2]))) { fus.e = [0, 0, 0]; fus.S = null; fus.a0 = [0, 0, 0]; fus.buf = []; fus.h = []; mo.dv = [0, 0, 0]; cam.ref = null; cam.u0 = null; cam.ok = false; e[0] = e[1] = e[2] = 0; }
+  let dx = e[0], dy = e[1], dz = e[2];
   // A steady hand. Nobody can hold a phone in the air as still as a jug resting near a cup: it drifts a few millimetres without the
   // pourer meaning it to. Slow sideways and forward drift of under 3 mm is therefore not passed on to the spout. Quick movement
   // (a wiggle) and anything larger go through.

@@ -20,19 +20,25 @@ function showScore() {
 /* ───────────── HUD and controls ───────────── */
 const go = $('#go');
 let lastHud = '', viewOnly = false, modeBefore = 'touch';
+// what the camera chip says: 0 touch, 1 no camera, 2 camera on and waiting (upright it faces the wall, which is normal), 3 following the bench, 4 tipped over the bench but not following it
+const camChip = () => mode !== 'tilt' ? 0 : !cam.on ? 1 : camLive() ? 3 : camWait > 1.5 ? 4 : 2;
 function hud() {
-  const key = [tilt.toFixed(0), ST.fall.toFixed(1), ST.Q.toFixed(0), Math.round(fillNow() * 100), Math.round(jug), mode, state, ST.Q > 0 ? (ST.w >= .5 ? 1 : 0) : 2, cam.on ? (camLive() ? 2 : 1) : 0, !!replay].join();
+  const key = [tilt.toFixed(0), ST.fall.toFixed(1), ST.Q.toFixed(0), Math.round(fillNow() * 100), Math.round(jug), mode, state, ST.Q > 0 ? (ST.w >= .5 ? 1 : 0) : 2, camChip(), state === 'ready' && tilt >= 28, !!replay].join();
   if (key === lastHud) return; lastHud = key;
   $('#sTilt').textContent = Math.round(tilt) + '°'; $('#sZ').textContent = ST.fall.toFixed(1) + ' cm'; $('#sQ').textContent = Math.round(ST.Q) + ' ml/s';
   const fo = $('#foam'); fo.className = 'chip' + (ST.Q > 0 ? (ST.w >= .5 ? ' floats' : ' sinks') : ''); fo.textContent = ST.Q > 0 ? (ST.w >= .5 ? 'Foam floats' : 'Milk dives under') : 'No flow';
   $('#rCup').textContent = Math.round(fillNow() * 100) + '%'; $('#rJug').textContent = Math.round(jug) + ' ml';
-  $('#track').textContent = (replay ? 'Simulated · ' : '') + (mode !== 'tilt' ? 'Touch' : camLive() ? 'Camera tracking' : cam.on ? 'Camera: surface lost' : 'Motion sensors only');
-  $('#track').className = 'chip' + (mode === 'tilt' && camLive() ? ' lock' : mode === 'tilt' && cam.on ? ' warn' : '');
+  const cc = camChip();
+  $('#track').textContent = (replay ? 'Simulated · ' : '') + ['Touch', 'Motion sensors only', 'Camera on', 'Camera tracking', 'Camera: no bench'][cc];
+  $('#track').className = 'chip' + (cc === 3 ? ' lock' : cc === 4 ? ' warn' : '');
   gTilt.querySelector('.needle').style.bottom = (clamp(touchTilt, 0, 90) / 90 * 100) + '%'; gTilt.querySelector('.val').textContent = Math.round(touchTilt) + '°'; gTilt.setAttribute('aria-valuenow', Math.round(touchTilt));
   gZ.querySelector('.needle').style.bottom = (clamp((touchZ + 1.5) / 13.5, 0, 1) * 100) + '%'; gZ.querySelector('.val').textContent = ST.fall.toFixed(0); gZ.setAttribute('aria-valuenow', touchZ.toFixed(1));
+  if (state === 'ready' && !replay && mode === 'tilt') coach(tilt >= 28
+    ? 'Stand the phone upright to begin: it is tipped ' + Math.round(tilt / 5) * 5 + '° now, and a full jug held like that would already be pouring. <em>The camera does not need to see the bench yet. It finds it when you tip forward to pour.</em>'
+    : 'Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.' + (cfg.cam && !cam.on ? ' <em>The camera did not start' + (cam.err ? ' (' + cam.err + ')' : '') + ', so only the motion sensors are tracking and height will be rough.</em>' : ''));
   if (state === 'pouring' && !replay) {
     const f = fillNow(), ph = mode === 'tilt', help = ph && cfg.ease && !camLive();
-    coach(ph && cam.on && !camLive() && pourTime > .2 ? 'The camera cannot follow the surface under the phone, so the jug\'s position is being guessed. <em>Pour over something with detail on it: a tea towel, a chopping board, a newspaper.</em>'
+    coach(ph && camWait > 1.5 ? 'The camera cannot follow the surface under the phone, so the jug\'s position is being guessed from the motion sensors. You can keep pouring. <em>It needs something with detail under it: a tea towel, a chopping board, a newspaper.</em>'
       : ST.Q <= 0 && pourTime < .2 ? (ph ? 'Tip the top of the phone forward until the milk reaches the spout.' : 'Raise the tilt slider until the milk reaches the spout.')
       : f < .5 ? (ST.w >= .5 ? 'Too close for the base. Lift the jug so the milk dives under the crema.' : 'Base: thin stream from up high, small circles to mix it in.')
       : f < .88 && artT < .3 ? (ST.w < .5 ? 'Now bring the spout right down to the surface and tip harder.' : 'Foam is floating. Keep the flow up.')
@@ -49,10 +55,10 @@ function refreshUI() {
   if (replay) { go.disabled = false; go.textContent = 'Stop'; coach('Claude is pouring this one by moving a simulated phone. The jug you see is only what the app worked out from that phone\'s ' + (cam.sim ? 'back camera and motion sensors.' : 'motion sensors.')); }
   else if (state === 'idle') {
     go.disabled = false; go.textContent = 'Start pour';
-    coach(mode === 'tilt' ? (cfg.cam ? 'Your phone is the jug and its top edge is the spout. Stand at a bench or table and pour over it. Tipped forward, the back camera looks down at the bench and measures how the phone moves, so lower it, bring it forward and back, and move it side to side just as you would a jug. <em>Pour over something with detail on it, not a bare white top. Lock screen rotation. The picture never leaves your phone.</em>'
+    coach(mode === 'tilt' ? (cfg.cam ? 'Your phone is the jug and its top edge is the spout. Stand at a bench or table and pour over it. Tipped forward, the back camera looks down at the bench and measures how the phone moves, so lower it, bring it forward and back, and move it side to side just as you would a jug. <em>Start with the phone upright; the camera picks up the bench when you tip forward. Pour over something with detail on it, not a bare white top. Lock screen rotation. The picture never leaves your phone.</em>'
         : 'Your phone is the jug and its top edge is the spout. Stand, hold it upright, tip the top forward to pour. Lower it in one clear move to bring the jug down; swing the top left and right to aim; wiggle for layers. <em>Lock screen rotation.</em>')
       : 'Drag on the cup to aim. Left slider tips the jug, right slider sets its height. High and thin dives under; low and full floats foam. <em>Keys: arrows tilt, W and S height.</em>');
-  } else if (state === 'ready') { go.disabled = false; go.textContent = 'Cancel'; coach('Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.' + (mode === 'tilt' && cfg.cam && !cam.on && !replay ? ' <em>The camera did not start' + (cam.err ? ' (' + cam.err + ')' : '') + ', so only the motion sensors are tracking and height will be rough.</em>' : '')); }
+  } else if (state === 'ready') { go.disabled = false; go.textContent = 'Cancel'; if (replay || mode !== 'tilt') coach('Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.'); }
   else if (state === 'pouring') { go.disabled = false; go.textContent = 'Finish'; setTag(''); }
   else { go.disabled = true; go.textContent = 'Judging…'; if (state === 'settling') coach('Letting the surface settle.'); }
   lastHud = ''; dirty = true; layout();
@@ -95,7 +101,7 @@ function startReplay(cmds, opt, label) {
   stopAll(); $('#sheet').hidden = true; modeBefore = mode; mode = 'tilt'; listen();
   mo.sgnAcc = 0; mo.sgn = 1; mo.a = 0; mo.b = 90; mo.g = 0; mo.gyro = 0;
   if (cam.on && !cam.sim) stopCamera();
-  replay = makeVPhone(cmds, opt); replay.label = label || 'Replay'; ohist.length = 0; if (opt && opt.cam) { cam.sim = cam.on = true; cam.ok = false; cam.seen = -9; cam.u0 = null; tkReset(); if (!opt.cam.keep) tkCalReset(); sclReset(); } newCup(); state = 'ready'; uprightT = 0; refreshUI();
+  replay = makeVPhone(cmds, opt); replay.label = label || 'Replay'; ohist.length = 0; if (opt && opt.cam) { cam.sim = cam.on = true; cam.ok = false; cam.seen = -9; cam.u0 = null; tkReset(); if (!opt.cam.keep) { tkCalReset(); tkTurnReset(); } sclReset(); } newCup(); state = 'ready'; uprightT = 0; refreshUI();
 }
 $('#watch').addEventListener('click', () => { const p = POURS[pattern]; if (p) startReplay(p.cmds, p.opt, 'Claude\'s pour'); });
 $('#again').addEventListener('click', () => { $('#sheet').hidden = true; stopAll(); refreshUI(); go.click(); });
@@ -119,13 +125,26 @@ $('#copyLog').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(txt); $('#sensNote').textContent = 'Copied ' + rec.rows.length + ' samples. Paste them into the chat with Claude.'; }
   catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
 });
-let sensT = 0;
+$('#copyCam').addEventListener('click', async () => {
+  const txt = JSON.stringify({ v: 5, what: 'camera report', ua: navigator.userAgent, video: [cam.vw, cam.vh], label: cam.label || '', turn: [TK.scr, TK.off], turnTest: TK.Ja.map(v => Math.round(v)).concat(Math.round(TK.Jan)), fps: cam.fps, stamp: cam.cap, pictures: cam.frames, err: cam.err, lens: Math.round(CAMK.fk * 1000) / 1000, bench: Math.round(cam.H * 10) / 10, sgn: mo.sgn, hz: Math.round(mo.hz),
+    cols: 't_s,state,tilt,beta,gyro,points,agree,misfit_px,restarts,run,ok,live,Q', rows: cam.log });
+  try { await navigator.clipboard.writeText(txt); $('#sensNote').textContent = 'Copied the camera report (' + cam.log.length + ' lines of numbers, no pictures). Paste it into the chat with Claude.'; }
+  catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
+});
+let sensT = 0, camLogT = 0;
+// twice a second while the real camera is on: what it could see and whether it was following (numbers only; kept for the last minute)
+function camLog(now) {
+  if (!cam.on || cam.sim || now - camLogT < 500) return; camLogT = now;
+  cam.log.push([Math.round(now / 100) / 10, state[0], Math.round(readTilt()), Math.round(mo.b), Math.round(mo.gyro), TK.pts.length, TK.n, Math.round(TK.rms * 10) / 10, TK.maps, cam.run, cam.ok ? 1 : 0, camLive() ? 1 : 0, Math.round(ST.Q)]);
+  if (cam.log.length > 120) cam.log.shift();
+}
 function sensPanel(now) {
   if (sens.hidden || now - sensT < 150) return; sensT = now;
   const f = v => (v >= 0 ? '+' : '') + v.toFixed(2), tr = mo.tr, row = (a, b) => '<li><span>' + a + '</span><span>' + b + '</span></li>';
   $('#sensRows').innerHTML = !mo.on || !mo.seen ? row('Sensors', mo.on ? 'no data yet' : 'not started')
     : row('Jug tilt', Math.round(readTilt()) + '°') + row('Spout right / back / up', tip.x.toFixed(1) + ' / ' + tip.y.toFixed(1) + ' / ' + tip.z.toFixed(1) + ' cm' + (tr && tr.up.on ? ' · moving' : ''))
-    + row('Back camera', cam.on ? (camLive() ? 'following ' + TK.n + ' points, bench about ' + Math.round(cam.H * TK.A) + ' cm below, lens ' + CAMK.fk.toFixed(2) : cam.frames ? 'on, but cannot follow the surface (' + TK.pts.length + ' points)' : 'on, waiting for pictures') + (cam.label && !cam.sim ? ' [' + cam.label + ']' : '') + (cam.err ? ' (' + cam.err + ')' : '') : cam.err ? 'off: ' + cam.err : cam.starting ? 'starting' : 'off')
+    + row('Back camera', cam.on ? (camLive() ? 'following ' + TK.n + ' points, bench about ' + Math.round(cam.H * TK.A) + ' cm below, lens ' + CAMK.fk.toFixed(2) : !cam.frames ? 'on, waiting for pictures' : readTilt() < 40 ? 'on. Upright it faces the wall; it looks for the bench once the phone is tipped forward' : 'on, but cannot follow the surface (' + TK.pts.length + ' points)') + (cam.label && !cam.sim ? ' [' + cam.label + ']' : '') + (cam.err ? ' (' + cam.err + ')' : '') : cam.err ? 'off: ' + cam.err : cam.starting ? 'starting' : 'off')
+    + (cam.on && !cam.sim ? row('Camera detail', cam.vw + '×' + cam.vh + ', ' + cam.fps + ' pictures/s, ' + TK.pts.length + ' points seen, ' + TK.n + ' agree, ' + TK.maps + ' restarts') : '')
     + row('Accel side, fwd, up', f(mo.acc[0]) + ' ' + f(mo.acc[1]) + ' ' + f(mo.acc[2])) + row('Sign convention', mo.sgn < 0 ? 'inverted (iOS style)' : 'standard') + row('Sample rate', Math.round(mo.hz) + ' Hz');
   $('#copyLog').disabled = !rec.done;
 }
@@ -137,7 +156,7 @@ function frame(now) {
   const el = Math.min(.1, (now - last) / 1000 || 0); last = now;
   acc += el; let n = 0; while (acc >= DT && n < 3) { advance(DT); acc -= DT; n++; } if (n === 3) acc = 0;
   if (state === 'idle' && !viewOnly) { if (mode === 'touch') readInput(el); else { tilt = mo.on && !replay ? readTilt() : 0; tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; } surfUpdate(); streamPhysics(false); lx = .5 + tip.x / SF.unit; ly = .5 + (tip.y - ST.thr) / SF.unit; }
-  frameView(el); hud(); sensPanel(now);
+  frameView(el); hud(); sensPanel(now); camLog(now);
   const cvw = $('#camview'), showCam = cam.on && !cam.sim && mode === 'tilt'; if (cvw.hidden === showCam) cvw.hidden = !showCam;
   if (showCam && now - camDrawT > 66) { camDrawT = now; drawCamView(cvw); }
   if (dirty) paintLiquid();

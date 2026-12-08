@@ -1,5 +1,5 @@
 // Deterministic player: moves the simulated phone through a list of hand movements and records what the app does.
-// node play.js <pour.json> <out-prefix> [key=value ...]   keys: cam=1|0|{json}  lens=X drop=X camfps=N bench=cm tex=bench|plain blur=X camdelay=s (simulated back camera: lens mismatch, missed frames, frame rate, distance to the surface under the phone, how much detail it has, motion blur, delay)  warm=1 (pour once first, so the lens is already learned)  shots=t1,t2,..  frames=dir  fps=15  tail=2.5  log=0.5  seed=N  noise=X  ios=1  ease=0|1
+// node play.js <pour.json> <out-prefix> [key=value ...]   keys: cam=1|0|{json}  lens=X drop=X camfps=N bench=cm tex=bench|plain blur=X camdelay=s turn=0|90|180|270 shade=1 (pictures delivered turned; the phone's own shadow in view) (simulated back camera: lens mismatch, missed frames, frame rate, distance to the surface under the phone, how much detail it has, motion blur, delay)  warm=1 (pour once first, so the lens is already learned)  shots=t1,t2,..  frames=dir  fps=15  tail=2.5  log=0.5  seed=N  noise=X  ios=1  ease=0|1
 const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
@@ -8,7 +8,7 @@ const fs = require('fs');
   const pour = JSON.parse(fs.readFileSync(file, 'utf8'));
   const opt = Object.assign({}, pour.opt || {});
   if (kv.cam) opt.cam = kv.cam === '1' ? (opt.cam || true) : kv.cam === '0' ? false : JSON.parse(kv.cam); if (kv.seed) opt.seed = +kv.seed;
-  for (const [k, o] of [['lens', 'fm'], ['drop', 'drop'], ['camfps', 'fps'], ['bench', 'h'], ['blur', 'blur'], ['tex', 'tex'], ['camdelay', 'delay']]) if (kv[k] && opt.cam) opt.cam = Object.assign({}, opt.cam === true ? {} : opt.cam, { [o]: k === 'tex' ? kv[k] : +kv[k] }); if (kv.noise) opt.noise = +kv.noise; if (kv.ios) opt.ios = true;
+  for (const [k, o] of [['lens', 'fm'], ['drop', 'drop'], ['camfps', 'fps'], ['bench', 'h'], ['blur', 'blur'], ['tex', 'tex'], ['camdelay', 'delay'], ['turn', 'turn'], ['shade', 'shade']]) if (kv[k] && opt.cam) opt.cam = Object.assign({}, opt.cam === true ? {} : opt.cam, { [o]: k === 'tex' ? kv[k] : +kv[k] }); if (kv.noise) opt.noise = +kv.noise; if (kv.ios) opt.ios = true;
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: kv.dsf ? +kv.dsf : 2 });
   const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });

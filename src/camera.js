@@ -72,7 +72,9 @@ function camSight(g, w, h, tcap) {
   // orientation even a hundredth of a second out is a poor measurement. Until then the motion sensors carry the estimate.
   if (!cam.u0) { if (!flowed || (mo.gyro > 25 && tNow() - cam.tFlow < .7)) return; cam.maps = TK.maps; const F = mo.F0, c = Math.cos(TK.rot), s = Math.sin(TK.rot); cam.u0 = [TK.Bt[0], TK.Bt[1], TK.A]; cam.l0 = lev; cam.F = [F[0] * c - F[1] * s, F[0] * s + F[1] * c]; }
   const H = cam.H, E = H * (TK.Bt[0] - cam.u0[0]) - (lev[0] - cam.l0[0]), N = H * (TK.Bt[1] - cam.u0[1]) - (lev[1] - cam.l0[1]), U = H * (TK.A - cam.u0[2]) - (lev[2] - cam.l0[2]), F = cam.F;
-  cam.p = [(E * F[1] - N * F[0]) * sx, (E * F[0] + N * F[1]) * sy, U * sz];
+  const p = [(E * F[1] - N * F[0]) * sx, (E * F[0] + N * F[1]) * sy, U * sz];
+  if (!(isFinite(p[0]) && isFinite(p[1]) && isFinite(p[2]))) { cam.ok = false; cam.run = 0; cam.u0 = null; tkReset(); sclReset(); return; }
+  cam.p = p;
   cam.tcap = tcap; cam.seen = tNow(); cam.ok = true; cam.n++;
 }
 async function startCamera() {
@@ -109,7 +111,7 @@ function stopCamera() {
   cam.video = null;
 }
 function camLoop() {
-  const v = cam.video; let last = -1, fresh = null;
+  const v = cam.video; let last = -1, fresh = null, fpsT = performance.now(), fpsN = 0;
   // where the browser reports exactly when each frame was taken, use that; everywhere else assume the usual delay
   if (v.requestVideoFrameCallback) { const cb = (now, meta) => { if (cam.video !== v) return; fresh = { now, cap: meta && meta.captureTime }; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
   const tick = () => {
@@ -117,7 +119,8 @@ function camLoop() {
     setTimeout(tick, 25);
     const vw = v.videoWidth, vh = v.videoHeight, now = performance.now();
     if (!vw || !vh || v.readyState < 2 || v.currentTime === last) return;
-    last = v.currentTime;
+    last = v.currentTime; cam.vw = vw; cam.vh = vh; if (++fpsN && now - fpsT > 1000) { cam.fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsT = now; fpsN = 0; }
+    if (fresh && fresh.cap) cam.cap = true;
     try {
       // shrink to a small grey picture: 240 pixels on the long side is plenty, and keeps this quick
       const k = 240 / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k), cv = cam.cv;
@@ -125,7 +128,7 @@ function camLoop() {
       cam.cx.drawImage(v, 0, 0, w, h);
       const d = cam.cx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
       for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = d[j] * .3 + d[j + 1] * .59 + d[j + 2] * .11;
-      TK.ang = (screen.orientation && screen.orientation.angle) || 0;        // the picture follows the way the screen is turned; the motion sensors do not
+      TK.scr = (screen.orientation && screen.orientation.angle) || 0; TK.ang = (TK.scr + TK.off) % 360;        // the picture follows the way the screen is turned; the motion sensors do not (track.js checks this against the gyroscope)
       camSight(g, w, h, (fresh && fresh.cap && now - fresh.now < 50 ? fresh.cap : now - CAMK.lat * 1000) / 1000);
     } catch (e) { cam.err = String(e && e.message || e).slice(0, 80); }
   };

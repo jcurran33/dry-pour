@@ -25,7 +25,7 @@ function makeVPhone(cmds, opt) {
   // surface, 'plain' = nearly featureless). Thirty times a second the true position and orientation of the phone are used to draw what
   // a camera at its top edge would see, with a lens a little different from what the app assumes, grain, blur when it moves fast, a delay, and the odd lost frame.
   // The app is handed only that picture. h = how far the bench is below where the spout starts, cm.
-  const C = opt.cam ? Object.assign({ h: 22, fm: 1.06, delay: .07, tErr: .015, drop: .02, fps: 30, tex: 'bench', grain: 2, blur: 1 }, opt.cam === true ? {} : opt.cam) : null;
+  const C = opt.cam ? Object.assign({ h: 22, fm: 1.06, delay: .07, tErr: .015, drop: .02, fps: 30, tex: 'bench', grain: 2, blur: 1, turn: 0, shade: 0 }, opt.cam === true ? {} : opt.cam) : null;
   const rnc = mulberry(opt.seed + 7919);      // its own dice, so the motion sensors' noise is the same with or without it
   const camQ = []; let camNext = 0, tex = null; const TN = 512, TS = C && C.h > 60 ? .5 : .125;      // pattern tile: 512 x 512, cm per cell
   if (C) {
@@ -38,22 +38,24 @@ function makeVPhone(cmds, opt) {
   let camPrev = null;
   function camShot(q, A) {
     if (rnc() < C.drop) return;
-    const W = 180, H = 240, f = CAMK.fk0 * 240 * C.fm, g = new Float32Array(W * H), o = CAMK.off, lum = 1 + .04 * Math.sin(t * 1.7);      // the exposure breathes a little
+    const side = C.turn === 90 || C.turn === 270, W = side ? 240 : 180, H = side ? 180 : 240, f = CAMK.fk0 * 240 * C.fm, g = new Float32Array(W * H), o = CAMK.off, lum = 1 + .04 * Math.sin(t * 1.7);      // the exposure breathes a little
     // the shutter is open for a moment (C.blur of a sixtieth of a second), so a fast move smears the picture: three exposures are averaged
     const taps = C.blur > 0 && camPrev ? 3 : 1, P = [];
     for (let k = 0; k < taps; k++) { const u = taps > 1 ? 1 - C.blur * k / 2 : 1, mix = (a, b) => a.map((v, i) => b[i] + (v - b[i]) * u), B = camPrev || { p: q.p, X: A.X, Y: A.Y, Z: A.Z };
       const p = mix(q.p, B.p), X = mix(A.X, B.X), Y = mix(A.Y, B.Y), Z = mix(A.Z, B.Z);
       P.push({ X, Y, Z, c: [R0[0] * p[0] + F[0] * p[1] + X[0] * o[0] + Y[0] * o[1], R0[1] * p[0] + F[1] * p[1] + X[1] * o[0] + Y[1] * o[1], p[2] + C.h + X[2] * o[0] + Y[2] * o[1]] }); }
     for (let v = 0, i = 0; v < H; v++) for (let u = 0; u < W; u++, i++) {
-      const dx = (u + .5 - W / 2) / f, dy = -(v + .5 - H / 2) / f; let sum = 0;
+      const dd = tkDir(C.turn, (u + .5 - W / 2) / f, -(v + .5 - H / 2) / f), dx = dd[0], dy = dd[1]; let sum = 0;
       for (const T of P) { const wz = T.X[2] * dx + T.Y[2] * dy - T.Z[2]; let val = 118;
         if (wz < -.03) { const s = T.c[2] / -wz;
           if (s < 500) { const X = (T.c[0] + s * (T.X[0] * dx + T.Y[0] * dy - T.Z[0])) / TS, Y = (T.c[1] + s * (T.X[1] * dx + T.Y[1] * dy - T.Z[1])) / TS, x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, r0 = (y0 & 511) * TN, r1 = ((y0 + 1) & 511) * TN, a0 = x0 & 511, a1 = (x0 + 1) & 511;
             val = (tex[r0 + a0] * (1 - fx) + tex[r0 + a1] * fx) * (1 - fy) + (tex[r1 + a0] * (1 - fx) + tex[r1 + a1] * fx) * fy; } }
         sum += val; }
-      g[i] = sum / taps * lum + (rnc() + rnc() - 1) * 1.7 * C.grain * N;
+      // the phone's own shadow under a ceiling light: a dark patch that stays put in the picture however the phone moves
+      const sh = C.shade ? 1 - .45 * C.shade / (1 + Math.exp((Math.hypot(u - W * .5, v - H * .78) - H * .2) / 1.5)) : 1;
+      g[i] = sum / taps * lum * sh + (rnc() + rnc() - 1) * 1.7 * C.grain * N;
     }
-    camQ.push({ due: t + C.delay * (.8 + .4 * rnc()), tcap: t + C.tErr, g });
+    camQ.push({ due: t + C.delay * (.8 + .4 * rnc()), tcap: t + C.tErr, g, w: W, h: H });
   }
   function at(tt, dph, dcph) {
     let i = seg; while (i < segs.length - 1 && tt >= segs[i].t0 + segs[i].d) i++; while (i > 0 && tt < segs[i].t0) i--;
@@ -100,7 +102,7 @@ function makeVPhone(cmds, opt) {
       emit('deviceorientation', o);
       emit('devicemotion', { acceleration: { x: a[0], y: a[1], z: a[2] }, accelerationIncludingGravity: { x: g[0], y: g[1], z: g[2] },
         rotationRate: { alpha: (q1.yaw - q0.yaw) / (2 * dt), beta: -(q1.tilt - q0.tilt) / (2 * dt), gamma: (q1.roll - q0.roll) / (2 * dt) }, interval: dt * 1000 });
-      if (C) { if (t >= camNext) { camNext += 1 / C.fps; camShot(q, A); } camPrev = { p: q.p.slice(), X: A.X, Y: A.Y, Z: A.Z }; while (camQ.length && camQ[0].due <= t) { const f = camQ.shift(); camSight(f.g, 180, 240, f.tcap); } }
+      if (C) { if (t >= camNext) { camNext += 1 / C.fps; camShot(q, A); } camPrev = { p: q.p.slice(), X: A.X, Y: A.Y, Z: A.Z }; while (camQ.length && camQ[0].due <= t) { const f = camQ.shift(); camSight(f.g, f.w, f.h, f.tcap); } }
       me.truth = { t, x: q.p[0], y: q.p[1], z: q.p[2], tilt: q.tilt };
       t += dt; fb.a = fb.p.slice(); fb.p = fb.b.slice();
     } };

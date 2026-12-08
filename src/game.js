@@ -25,7 +25,7 @@ let vol = ESP_ML, jug = JUG_ML, tilt = 0, clock = 0, restT = 0, downT = 0, uprig
 const HOME = { x: 0, y: 2.2, z: 8 };
 const tip = { x: 0, y: 2.2, z: 8 };                       // spout tip: x right, y toward the jug (the stream is thrown toward -y), z above the rim
 const SF = { h: 0, zs: 0, a: 1, unit: 9 };                // liquid surface: depth, height relative to the rim, radius, cm per sim unit
-let lx = .5, ly = .5, svx = 0, svy = 0, dirty = true, replay = null;
+let lx = .5, ly = .5, svx = 0, svy = 0, dirty = true, replay = null, camWait = 0;
 const ST = { Q: 0, head: 0, v0h: 0, v0z: 0, fall: 0, tf: 0, thr: 0, vz: 0, v: 0, r: 0, Fr: 0, w: 0, fa: 0, depth: 0 };
 const best = {}, cfg = { scale: 1, auto: false, invX: false, invY: false, invZ: false, rec: false, ease: true, cam: true, steady: true };
 try { Object.assign(best, JSON.parse(localStorage.getItem('drypour.best3') || '{}')); Object.assign(cfg, JSON.parse(localStorage.getItem('drypour.cfg3') || '{}')); cfg.rec = false; } catch (e) {}
@@ -74,6 +74,9 @@ function advance(dt) {
   if (flowN > 0 || simEnergy > 1e-9) { simStep(dt, lx, ly, svx, svy, flowN, ST.fa, ST.w); dirty = true; }
   if (ST.Q > 0) { vol = Math.min(CUP_ML, vol + ST.Q * dt); jug = Math.max(0, jug - ST.Q * dt); pourTime += dt; if (ST.fa > .4) artT += dt; }
   clock += dt;
+  // upright, the back camera faces the wall and has nothing to follow; that is normal. It only counts as lost once the phone has been
+  // tipped over the bench for a while and the camera still has not picked the surface up.
+  camWait = state === 'pouring' && mode === 'tilt' && cam.on && !camLive() && tilt >= 40 ? camWait + dt : 0;
   if (state === 'ready') { uprightT = tilt < 28 && mo.gyro < 90 ? uprightT + dt : 0; if (uprightT > .6) beginPour(); }
   else if (state === 'pouring') {
     restT = ST.Q > 0 ? 0 : restT + dt;
@@ -86,6 +89,6 @@ function advance(dt) {
 
 function newCup() {
   resetCup(); vol = ESP_ML; jug = JUG_ML; tilt = 0; tip.x = HOME.x; tip.y = HOME.y; tip.z = HOME.z; lx = .5; ly = .5; svx = svy = 0; flowed = false;
-  clock = restT = downT = uprightT = pourTime = artT = 0; ST.Q = ST.fa = ST.w = ST.depth = 0; surfUpdate(); dirty = true;
+  clock = restT = downT = uprightT = pourTime = artT = camWait = 0; ST.Q = ST.fa = ST.w = ST.depth = 0; surfUpdate(); dirty = true;
 }
 function finish() { state = 'settling'; restT = 0; if (rec.on) { rec.on = false; rec.done = true; } refreshUI(); }

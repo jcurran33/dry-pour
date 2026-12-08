@@ -19,6 +19,10 @@ heart floor95 bench=95
 heart plain tex=plain
 heart blur2 blur=2
 heart drop30 drop=0.3
+heart turn90 turn=90
+heart turn270 turn=270
+heart shadow shade=1
+heart delay200 camdelay=0.2
 heart fps15 camfps=15
 heart nocam cam=0
 heart_sensors_only s1 seed=1
@@ -46,6 +50,10 @@ rosetta floor95 bench=95
 rosetta plain tex=plain
 rosetta blur2 blur=2
 rosetta drop30 drop=0.3
+rosetta turn90 turn=90
+rosetta turn270 turn=270
+rosetta shadow shade=1
+rosetta delay200 camdelay=0.2
 rosetta fps15 camfps=15
 rosetta nocam cam=0
 rosetta_sensors_only s1 seed=1
@@ -56,4 +64,5 @@ ctl_heart_never_lowered c
 ctl_heart_never_tilted_past_40 c
 ctl_heart_no_lift_and_cut c
 ctl_rosetta_no_wiggle c
+ctl_heart_paused_7s_tipped_back_30 c
 ctl_heart_paused_7s_upright c

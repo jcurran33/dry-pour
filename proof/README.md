@@ -21,6 +21,18 @@ Everything here was produced by `tools/` against the `index.html` in this reposi
 6. **Steady hand** (a setting, on by default): slow drift of under 3 mm sideways or forward is not passed to the spout.
    Quick or larger movement is passed in full.
 
+7. **The start no longer looks broken.** Upright, the back camera faces the wall and has nothing to follow. The app used to
+   say "Camera: surface lost" at that point, including on the start screen, where it is waiting for the phone to be held
+   upright. Pointing the phone at the bench to clear the warning stopped the pour from ever starting. Now the chip reads
+   "Camera on" until the phone has been tipped over the bench for a second and a half without the camera picking it up,
+   and the start screen says what it is waiting for ("Stand the phone upright to begin: it is tipped 55° now").
+   Pouring never depended on the camera: with no lock the jug still pours, placed by motion sensors.
+8. **The app checks which way up the camera's pictures arrive.** Browsers turn the picture to suit the screen and this could
+   not be checked on a real phone here. When the phone turns, the gyroscope says how the picture should shift; the app tries
+   all four ways up and keeps the one that predicts best.
+9. **Camera report.** Sensors, "Copy camera report" copies numbers only (no pictures): picture size and rate, points seen,
+   points that agree, restarts, twice a second for the last minute.
+
 The picture never leaves the phone and is never kept. Each frame is shrunk to 240 pixels, measured and thrown away.
 
 ## What has and has not been tested
@@ -31,6 +43,9 @@ The picture never leaves the phone and is never kept. Each frame is shrunk to 24
 - **Not tested: a real camera on a real phone.** Running a camera test in this environment was blocked, so the real camera
   path (permission, which lens the iPhone hands over, real light, a real bench) has its first test in your hand. The Sensors
   panel shows what it is doing: points followed, the bench distance it has learned, the lens figure and the camera's name.
+- The start flow and its wording were tested in a browser with hand-made orientation readings and the camera flag set by
+  hand (no camera): tipped at the start it asks for upright; upright it starts; tipped to 62° with no lock it pours and,
+  after a second and a half, says the bench is not being followed.
 
 ## Movement test (`lowering.txt`)
 
@@ -81,6 +96,10 @@ and cut through. `proof/pours/heart.json` and `rosetta.json` are the pours behin
 | Twice the motion blur | 97 | 97 |
 | Camera loses 30% of frames | 96 | 93 |
 | Camera at 15 frames a second | 98 | 93 |
+| Pictures delivered turned 90° (the app has to work that out) | 96 | 97 |
+| Pictures delivered turned 270° | 93 | 97 |
+| The phone's own shadow in view | 96 | 97 |
+| Camera pictures 0.2 s late instead of the assumed 0.07 s | 66 | 97 |
 | Everything twice as shaky and noisy (two seeds) | 46, 50 | 88, 93 |
 | Same movements, camera off | 95 | 95 |
 
@@ -97,8 +116,7 @@ Controls, same movements with one thing changed:
 | Paused 7 s with the cup 59% full by tipping back to 30°, then carried on | the pour did not end; the spout stayed within half a centimetre of the hand; finished heart 84 (tipping back to 40° or 20° instead: 82, 86) |
 | Paused 7 s by standing the phone fully upright, then carried on | the pour did not end, but upright the camera cannot see the bench, and the spout was 2.4 cm off to one side when the pour resumed: 35 |
 
-The two pause pours are `pours/ctl_heart_paused_7s_*.json`; the tipped-back one is run with `node tools/play.js` on its own
-and is not in `results.txt`. The "fingerprint" is a hash of every pixel of the foam picture at the moment it is scored.
+The "fingerprint" is a hash of every pixel of the foam picture at the moment it is scored.
 
 What these numbers say plainly:
 
@@ -114,9 +132,9 @@ What these numbers say plainly:
 ## How well the app tracked the simulated hand (camera on, both pours, eight seeds)
 
 - Tilt: 0.2° to 0.4° RMS.
-- Sideways: 0.15 to 0.41 cm RMS on fifteen of sixteen runs, 1.05 cm on one.
-- Forward and back: 0.24 to 0.66 cm RMS.
-- Height: 0.44 to 1.02 cm RMS.
+- Sideways: 0.14 to 0.38 cm RMS on fifteen of sixteen runs, 1.0 cm on one.
+- Forward and back: 0.24 to 0.73 cm RMS.
+- Height: 0.45 to 1.01 cm RMS.
 
 ## Known limits
 
@@ -126,6 +144,8 @@ What these numbers say plainly:
 - Pour over a bench, not the floor.
 - To pause, tip back until the flow stops. Standing the phone fully upright points the camera at the wall, and the spout can
   be 2 to 3 cm out when you come back.
+- The app assumes the camera's pictures are 0.07 s old. If a phone's are much older (0.2 s), tracking still holds but the
+  heart suffers (66).
 - The first brisk movement sets the scale. Before it, distances can be 15% out.
 - On the first pour on a new phone the lens is still being learned, and tipping further can creep the jug by a few millimetres.
 - The bench must stay still under the phone. Something moving that fills most of the picture will be read as the phone moving.
