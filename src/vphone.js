@@ -25,7 +25,10 @@ function makeVPhone(cmds, opt) {
   // surface, 'plain' = nearly featureless). Thirty times a second the true position and orientation of the phone are used to draw what
   // a camera at its top edge would see, with a lens a little different from what the app assumes, grain, blur when it moves fast, a delay, and the odd lost frame.
   // The app is handed only that picture. h = how far the bench is below where the spout starts, cm.
-  const C = opt.cam ? Object.assign({ h: 22, fm: 1.06, delay: .07, tErr: .015, drop: .02, fps: 30, tex: 'bench', grain: 2, blur: 1, turn: 0, shade: 0 }, opt.cam === true ? {} : opt.cam) : null;
+  // The room around the bench can be put in too, because a real camera sees it: wall = a patterned wall that many cm in front of
+  // where the phone starts (what the camera faces while the phone is upright); edge = the bench stops that many cm behind the start
+  // and past it is the floor, 90 cm lower; box = things standing on the bench (their tops are 6 to 14 cm above it).
+  const C = opt.cam ? Object.assign({ h: 22, fm: 1.06, delay: .07, tErr: .015, drop: .02, fps: 30, tex: 'bench', grain: 2, blur: 1, turn: 0, shade: 0, wall: 0, edge: 0, box: 0 }, opt.cam === true ? {} : opt.cam) : null;
   const rnc = mulberry(opt.seed + 7919);      // its own dice, so the motion sensors' noise is the same with or without it
   const camQ = []; let camNext = 0, tex = null; const TN = 512, TS = C && C.h > 60 ? .5 : .125;      // pattern tile: 512 x 512, cm per cell
   if (C) {
@@ -36,19 +39,29 @@ function makeVPhone(cmds, opt) {
     for (let i = 0; i < TN * TN; i++) tex[i] = clamp(tex[i] + (rnc() - .5) * (plain ? 3 : 22), 15, 240);
   }
   let camPrev = null;
+  const boxes = C && C.box ? [[14, 26, -16, -4, 9], [10, 20, 6, 18, 14], [-8, 2, 12, 22, 6], [22, 34, -2, 8, 11]] : [];     // forward from, to; right from, to; height, cm
   function camShot(q, A) {
     if (rnc() < C.drop) return;
     const side = C.turn === 90 || C.turn === 270, W = side ? 240 : 180, H = side ? 180 : 240, f = CAMK.fk0 * 240 * C.fm, g = new Float32Array(W * H), o = CAMK.off, lum = 1 + .04 * Math.sin(t * 1.7);      // the exposure breathes a little
     // the shutter is open for a moment (C.blur of a sixtieth of a second), so a fast move smears the picture: three exposures are averaged
-    const taps = C.blur > 0 && camPrev ? 3 : 1, P = [];
+    const taps = C.blur > 0 && camPrev ? 3 : 1, P = [], room = C.wall || C.edge || C.box;
     for (let k = 0; k < taps; k++) { const u = taps > 1 ? 1 - C.blur * k / 2 : 1, mix = (a, b) => a.map((v, i) => b[i] + (v - b[i]) * u), B = camPrev || { p: q.p, X: A.X, Y: A.Y, Z: A.Z };
       const p = mix(q.p, B.p), X = mix(A.X, B.X), Y = mix(A.Y, B.Y), Z = mix(A.Z, B.Z);
       P.push({ X, Y, Z, c: [R0[0] * p[0] + F[0] * p[1] + X[0] * o[0] + Y[0] * o[1], R0[1] * p[0] + F[1] * p[1] + X[1] * o[0] + Y[1] * o[1], p[2] + C.h + X[2] * o[0] + Y[2] * o[1]] }); }
     for (let v = 0, i = 0; v < H; v++) for (let u = 0; u < W; u++, i++) {
       const dd = tkDir(C.turn, (u + .5 - W / 2) / f, -(v + .5 - H / 2) / f), dx = dd[0], dy = dd[1]; let sum = 0;
       for (const T of P) { const wz = T.X[2] * dx + T.Y[2] * dy - T.Z[2]; let val = 118;
-        if (wz < -.03) { const s = T.c[2] / -wz;
+        if (!room) { if (wz < -.03) { const s = T.c[2] / -wz;
           if (s < 500) { const X = (T.c[0] + s * (T.X[0] * dx + T.Y[0] * dy - T.Z[0])) / TS, Y = (T.c[1] + s * (T.X[1] * dx + T.Y[1] * dy - T.Z[1])) / TS, x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, r0 = (y0 & 511) * TN, r1 = ((y0 + 1) & 511) * TN, a0 = x0 & 511, a1 = (x0 + 1) & 511;
+            val = (tex[r0 + a0] * (1 - fx) + tex[r0 + a1] * fx) * (1 - fy) + (tex[r1 + a0] * (1 - fx) + tex[r1 + a1] * fx) * fy; } } }
+        else { // with a room: the nearest thing along this line of sight, out of bench, floor past its edge, tops of things on it, and the wall
+          const wx = T.X[0] * dx + T.Y[0] * dy - T.Z[0], wy = T.X[1] * dx + T.Y[1] * dy - T.Z[1], wf = wx * F[0] + wy * F[1], wr = wx * R0[0] + wy * R0[1], cf = T.c[0] * F[0] + T.c[1] * F[1], cr = T.c[0] * R0[0] + T.c[1] * R0[1];
+          let s = 1e9, tx = 0, ty = 0, sc = TS;
+          if (wz < -.03) { s = T.c[2] / -wz; tx = T.c[0] + s * wx; ty = T.c[1] + s * wy;
+            if (C.edge && cf + s * wf < -C.edge) { s = (T.c[2] + 90) / -wz; tx = T.c[0] + s * wx + 37; ty = T.c[1] + s * wy + 11; sc = .5; }
+            for (const b of boxes) { const sb = (T.c[2] - b[4]) / -wz, pf = cf + sb * wf, pr = cr + sb * wr; if (sb > 0 && sb < s && pf > b[0] && pf < b[1] && pr > b[2] && pr < b[3]) { s = sb; tx = pf * 1.3 + b[4] * 7; ty = pr * 1.3 + b[0]; sc = TS; } } }
+          if (C.wall && wf > 1e-3) { const sw = (C.wall - cf) / wf; if (sw > 0 && sw < s) { s = sw; tx = cr + sw * wr + 300; ty = T.c[2] + sw * wz + 200; sc = TS * 2; } }
+          if (s < 900) { const X = tx / sc, Y = ty / sc, x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, r0 = (y0 & 511) * TN, r1 = ((y0 + 1) & 511) * TN, a0 = x0 & 511, a1 = (x0 + 1) & 511;
             val = (tex[r0 + a0] * (1 - fx) + tex[r0 + a1] * fx) * (1 - fy) + (tex[r1 + a0] * (1 - fx) + tex[r1 + a1] * fx) * fy; } }
         sum += val; }
       // the phone's own shadow under a ceiling light: a dark patch that stays put in the picture however the phone moves

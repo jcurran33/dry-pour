@@ -5,7 +5,7 @@
    the phone moves briskly in any direction (circling, a wiggle, the drop to the surface): the motion sensors feel that in real
    units, the camera sees the same move as a fraction.
    The picture never leaves the phone and is never kept: each frame is shrunk, measured and thrown away. */
-const CAMK = { fk: .72, fk0: .72, lat: .07, off: [2.2, -1.5], h0: 25, dn: 1500, gv: 2.5, gc: .7 };     // dn: how noisy the sensors' side of the height comparison is against the camera's (see sclSight); focal length as a share of the frame's long side (first guess: an iPhone's main camera; refined in track.js); assumed capture delay, s; camera's place from the middle of the top edge, cm (right, up the phone); first guess at the height above the bench, cm
+const CAMK = { fk: .72, fk0: .72, lat: .07, off: [2.2, -1.5], h0: 25, dn: 1500, gv: 2.5, gc: .7, down: .64, up: .574, near: .59 };     // dn: how noisy the sensors' side of the height comparison is against the camera's (see sclSight); focal length as a share of the frame's long side (first guess: an iPhone's main camera; refined in track.js); assumed capture delay, s; camera's place from the middle of the top edge, cm (right, up the phone); first guess at the height above the bench, cm
 const tNow = () => replay ? replay.t : performance.now() / 1000, camAge = () => tNow() - cam.seen;
 const scl = { v: [0, 0, 0], gl: [0, 0, 0], hp: [0, 0, 0], dg: [0, 0, 0], ys: [0, 0, 0], yl: [0, 0, 0], hist: [], on: false, xl: [0, 0, 1], xh: [0, 0, 0], dx: [0, 0, 0], dxl: [0, 0, 0], t: 0, maps: 0, Sxx: 0, Syy: 0, Sxy: 0 };
 function sclReset() {
@@ -54,12 +54,10 @@ function camSight(g, w, h, tcap) {
   const o = rotOf(q.a, q.b, q.g); cam.frames++;
   // the surface has to be followed for a third of a second on end before the camera is believed: a lock that comes and goes is worse than none
   if (!tkFrame(g, w, h, o) || TK.n < 12) { cam.ok = false; cam.run = 0; return; }
-  if (++cam.run < 10) return;
-  sclSight([TK.Bt[0], TK.Bt[1], TK.A], tcap);
   const r = CAMK.off, lev = [o.X[0] * r[0] + o.Y[0] * r[1], o.X[1] * r[0] + o.Y[1] * r[1], o.X[2] * r[0] + o.Y[2] * r[1]];     // from the spout to the camera, cm
   const sx = (cfg.invX ? -1 : 1) * cfg.scale, sy = (cfg.invY ? -1 : 1) * cfg.scale, sz = (cfg.invZ ? -1 : 1) * cfg.scale;
   if (cam.u0 && cam.maps !== TK.maps) {
-    // The surface was lost for a moment (a very fast move blurs the picture) and has been found again. The camera cannot know how far
+    // The surface was lost for a moment (a very fast move blurs the picture) and has been found again (this is done at the first look, before the camera is believed again). The camera cannot know how far
     // the phone travelled in between; the motion sensors can, and fast moves are what they are good at. So the camera carries on
     // from where the blended estimate had got to when this frame was taken.
     cam.maps = TK.maps;
@@ -68,9 +66,14 @@ function camSight(g, w, h, tcap) {
       const p0 = (w[0] + cam.ref[0]) / sx, p1 = (w[1] + cam.ref[1]) / sy, U = (w[2] + cam.ref[2]) / sz, F = cam.F, H = cam.H, E = p0 * F[1] + p1 * F[0], N = -p0 * F[0] + p1 * F[1];
       tkAnchor(cam.u0[2] + (U + lev[2] - cam.l0[2]) / H, cam.u0[0] + (E + lev[0] - cam.l0[0]) / H, cam.u0[1] + (N + lev[1] - cam.l0[1]) / H); }
   }
-  // The camera's starting point is taken once the jug has stopped being tipped quickly: while it turns fast, a frame matched to an
-  // orientation even a hundredth of a second out is a poor measurement. Until then the motion sensors carry the estimate.
-  if (!cam.u0) { if (!flowed || (mo.gyro > 25 && tNow() - cam.tFlow < .7)) return; cam.maps = TK.maps; const F = mo.F0, c = Math.cos(TK.rot), s = Math.sin(TK.rot); cam.u0 = [TK.Bt[0], TK.Bt[1], TK.A]; cam.l0 = lev; cam.F = [F[0] * c - F[1] * s, F[0] * s + F[1] * c]; }
+  // The camera's starting point is noted at the first good look at the surface after milk starts to flow and the jug has stopped being
+  // tipped quickly (while it turns fast, a frame matched to an orientation even a hundredth of a second out is a poor measurement).
+  // It is only used once the camera is believed, a third of a second later, but it counts from this moment.
+  if (cam.c0 && cam.c0.maps !== TK.maps) cam.c0 = null;
+  if (!cam.u0 && !cam.c0 && flowed && !TK.prov && !(mo.gyro > 25 && tNow() - cam.tFlow < .7)) { const F = mo.F0, c = Math.cos(TK.rot), s = Math.sin(TK.rot); cam.c0 = { maps: TK.maps, u0: [TK.Bt[0], TK.Bt[1], TK.A], l0: lev, F: [F[0] * c - F[1] * s, F[0] * s + F[1] * c], t: tcap }; }
+  if (++cam.run < 10) return;
+  sclSight([TK.Bt[0], TK.Bt[1], TK.A], tcap);
+  if (!cam.u0) { if (!cam.c0) return; cam.maps = TK.maps; cam.u0 = cam.c0.u0; cam.l0 = cam.c0.l0; cam.F = cam.c0.F; cam.t0 = cam.c0.t; cam.c0 = null; }
   const H = cam.H, E = H * (TK.Bt[0] - cam.u0[0]) - (lev[0] - cam.l0[0]), N = H * (TK.Bt[1] - cam.u0[1]) - (lev[1] - cam.l0[1]), U = H * (TK.A - cam.u0[2]) - (lev[2] - cam.l0[2]), F = cam.F;
   const p = [(E * F[1] - N * F[0]) * sx, (E * F[0] + N * F[1]) * sy, U * sz];
   if (!(isFinite(p[0]) && isFinite(p[1]) && isFinite(p[2]))) { cam.ok = false; cam.run = 0; cam.u0 = null; tkReset(); sclReset(); return; }

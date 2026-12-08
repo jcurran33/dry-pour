@@ -841,7 +841,7 @@ function trackStep(T, a, gyro, dt) {
   strokeStep(T.up, a[2], dt);
 }
 const mo = { on: false, seen: 0, a: 0, b: 90, g: 0, sgn: 1, sgnAcc: 0, F0: [0, 1], raw0: [0, 0, 0], tr: null, acc: [0, 0, 0], dv: [0, 0, 0], gyro: 0, hz: 60 };
-const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, sim: false, run: 0, vw: 0, vh: 0, fps: 0, cap: false, log: [], p: [0, 0, 0], ref: null, F: null, u0: null, l0: null, H: 25, tcap: 0, seen: -9, n: 0, frames: 0, err: '' };
+const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, sim: false, run: 0, vw: 0, vh: 0, fps: 0, cap: false, log: [], p: [0, 0, 0], ref: null, F: null, u0: null, c0: null, t0: 0, l0: null, H: 25, tcap: 0, seen: -9, n: 0, frames: 0, err: '' };
 const ohist = [];                             // the last half second of orientation readings, so a camera frame can be matched to the pose it was taken in
 const fus = { e: [0, 0, 0], r: [0, 0, 0], l: [0, 0, 0], h: [], buf: [], S: null, a0: [0, 0, 0], camT: 0, lastT: 0, T: .15, kv: 1 };   // the blended estimate of spout travel since first flow
 const rec = { on: false, done: false, rows: [], t0: 0, n: 0 };
@@ -907,7 +907,7 @@ function rawSpout(o) {
 function onFirstFlow() {
   if (mode !== 'tilt' || !mo.tr) return;
   mo.raw0 = rawSpout(rot()); off.x = off.y = off.z = 0; eased = 0; strike = false; autoZ = HOME.z;
-  fus.e = [0, 0, 0]; fus.r = mo.raw0.slice(); fus.l = spoutAxis(rot()).map(v => JUG.L * v); std.lp = [0, 0]; std.bk = [0, 0]; fus.S = null; fus.a0 = [0, 0, 0]; fus.buf = []; fus.h = []; cam.ref = null; cam.u0 = null; cam.seen = -9; cam.tFlow = tNow();
+  fus.e = [0, 0, 0]; fus.r = mo.raw0.slice(); fus.l = spoutAxis(rot()).map(v => JUG.L * v); std.lp = [0, 0]; std.bk = [0, 0]; fus.S = null; fus.a0 = [0, 0, 0]; fus.buf = []; fus.h = []; cam.ref = null; cam.u0 = null; cam.c0 = null; cam.seen = -9; cam.tFlow = tNow();
 }
 // Blend. While the camera can see the bench, the estimate is built the way a navigation filter builds one. The motion sensors'
 // acceleration is added up into speed and travel from moment to moment: quick, but it wanders within a second. Every camera
@@ -929,22 +929,34 @@ function fuse(o, dt) {
     let h = null; for (let i = fus.h.length - 1; i >= 0; i--) if (fus.h[i].t <= cam.tcap) { h = fus.h[i]; break; }
     if (h) {
       // The camera's zero: where it says the phone was, against where the estimate was, at the start of the pour.
-      if (!cam.ref) cam.ref = [cam.p[0] - h.e[0], cam.p[1] - h.e[1], cam.p[2] - h.e[2]];
+      // (the camera has been counting since its starting point, a moment before it was believed: line it up with the estimate as of then)
+      const first = !cam.ref || !S;       // the first sighting of the pour, or the first after the camera had let go
+      // (If the camera's first look came within a second of the milk starting, the spout is taken not to have moved in between. The
+      // sensors' own guess for that moment is no better: it is thrown about by the jug having just been swung over.)
+      // (After the camera had let go and picked the surface up again, its zero stays as it was: it was already lined up with the
+      // estimate at that first look back.)
+      if (!cam.ref) { if (cam.t0 - cam.tFlow < 1) cam.ref = [0, 0, 0];
+        else { let h0 = fus.h[0]; for (let i = fus.h.length - 1; i >= 0; i--) if (fus.h[i].t <= cam.t0) { h0 = fus.h[i]; break; } cam.ref = [-h0.e[0], -h0.e[1], -h0.e[2]]; } }
       if (!S) S = fus.S = { t: h.t, p: h.e.slice(), v: [0, 0, 0], a: fus.a0.slice() };
       fusRun(S, cam.tcap);
       const d = clamp(cam.tcap - fus.lastT, .01, .1), T = fus.T, wg = 1 / (1 + mo.gyro * mo.gyro / 6400), kp = wg * Math.min(.8, 3 * d / T), kv = wg * 3 * d / (T * T), ka = wg * fus.kv * d / (T * T * T);     // trusted less while the phone turns fast
-      for (let i = 0; i < 3; i++) { const er = cam.p[i] - cam.ref[i] - S.p[i]; S.p[i] += kp * er; S.v[i] += kv * er; S.a[i] = clamp(S.a[i] - ka * er, -80, 80); }
+      // the first sighting simply sets where the phone is (a small step); after that, sightings correct it
+      if (first) for (let i = 0; i < 3; i++) S.p[i] = cam.p[i] - cam.ref[i];
+      else for (let i = 0; i < 3; i++) { const er = cam.p[i] - cam.ref[i] - S.p[i]; S.p[i] += kp * er; S.v[i] += kv * er; S.a[i] = clamp(S.a[i] - ka * er, -80, 80); }
+      if (mo.gyro < 60) for (let i = 0; i < 3; i++) fus.a0[i] += (S.a[i] - fus.a0[i]) * Math.min(1, d);       // the sensors' lean, remembered from calm moments for after a gap
       fus.lastT = cam.tcap;
     }
   }
-  if (!seen && S) { fus.a0 = S.a.slice(); S = fus.S = null; }
+  if (!seen && S) S = fus.S = null;
   if (S) { const N = { t: S.t, p: S.p.slice(), v: S.v.slice(), a: S.a }; fusRun(N, t); for (let i = 0; i < 3; i++) e[i] = N.p[i]; }
   // sensors alone: quick sideways travel and whole up-and-down moves are measured, the rest is a guess from how the phone is tipped
-  else for (let i = 0; i < 3; i++) e[i] += r[i] - fus.r[i];
+  // (for the first second of a pour with the camera on, while it is still finding the bench, the spout is held where the pour began:
+  // the jug has only just been swung over, and the sensors' reading of that swing is not worth passing on)
+  else if (!(cam.on && !cam.ref && t - cam.tFlow < 1)) for (let i = 0; i < 3; i++) e[i] += r[i] - fus.r[i];
   for (let i = 0; i < 3; i++) { fus.r[i] = r[i]; fus.l[i] = lev[i]; }
   return keep(e, t);
 }
-function keep(e, t) { fus.h.push({ t, e: e.slice() }); if (fus.h.length > 24) fus.h.shift(); return e; }
+function keep(e, t) { fus.h.push({ t, e: e.slice() }); if (fus.h.length > 60) fus.h.shift(); return e; }
 function readInput(dt) {
   if (mode !== 'tilt') {
     tilt = touchTilt; tip.x = ptr.x; tip.y = ptr.y + ST.thr; tip.z = Math.max(tipFloor(), touchZ); return;
@@ -990,8 +1002,8 @@ function readInput(dt) {
    slide together (the phone moved sideways or forward) or spread and shrink about the point under the camera (it moved down or up).
    Fitting that to all the patches gives the phone's movement in three directions as a fraction of its starting height.
    Patches that disagree with the rest (things standing up off the surface, anything moving) are dropped. */
-const TK = { f: 0, prev: null, pts: [], map: false, z: [1, 0], b: [0, 0], Z0: [1, 0], B0: [0, 0], A: 1, Bt: [0, 0], rot: 0, n: 0, rms: 0, frames: 0, maps: 0, ang: 0, zl: null, bl: null, ko: null, kn: 0, kz: null, kb: null, J: [0, 0, 0, 0, 0, 0, 0], Jn: 0, fk0: 0, scr: 0, off: 0, Ja: [0, 0, 0, 0], Jan: 0, po: null, swap: false };
-function tkReset() { TK.prev = null; TK.pts = []; TK.map = false; TK.z = [1, 0]; TK.b = [0, 0]; TK.Z0 = [1, 0]; TK.B0 = [0, 0]; TK.A = 1; TK.Bt = [0, 0]; TK.rot = 0; TK.n = 0; TK.frames = 0; TK.maps = 0; TK.zl = TK.bl = null; TK.ko = null; TK.po = null; TK.swap = false; }
+const TK = { f: 0, prev: null, pts: [], map: false, z: [1, 0], b: [0, 0], Z0: [1, 0], B0: [0, 0], A: 1, Bt: [0, 0], rot: 0, n: 0, rms: 0, frames: 0, maps: 0, ang: 0, zl: null, bl: null, ko: null, kn: 0, kz: null, kb: null, J: [0, 0, 0, 0, 0, 0, 0], Jn: 0, fk0: 0, scr: 0, off: 0, Ja: [0, 0, 0, 0], Jan: 0, po: null, swap: false, blk: [], mf: 0, tn: 1, prov: 0 };
+function tkReset() { TK.prev = null; TK.pts = []; TK.map = false; TK.z = [1, 0]; TK.b = [0, 0]; TK.Z0 = [1, 0]; TK.B0 = [0, 0]; TK.A = 1; TK.Bt = [0, 0]; TK.rot = 0; TK.n = 0; TK.frames = 0; TK.maps = 0; TK.zl = TK.bl = null; TK.ko = null; TK.po = null; TK.swap = false; TK.blk = []; TK.prov = 0; TK.mf = 0; }
 function tkPyr(g, w, h) {
   const L = [{ d: g, w, h }];
   for (let k = 0; k < 2; k++) {
@@ -1037,6 +1049,8 @@ function tkLK(P0, P1, x, y, g0x, g0y) {
 function tkDetect(P, pts, max) {
   const a = P[1], w = a.w, h = a.h, d = a.d, cs = 10, cw = Math.ceil(w / cs), ch = Math.ceil(h / cs), occ = new Uint8Array(cw * ch), W1 = w + 1;
   for (const p of pts) { const i = Math.min(cw - 1, p.x / 2 / cs | 0), j = Math.min(ch - 1, p.y / 2 / cs | 0); if (i >= 0 && j >= 0) occ[j * cw + i] = 1; }
+  TK.blk = TK.blk.filter(k => k[2] > TK.frames);            // places where something that was not on the surface was just thrown out: leave them alone for a moment
+  for (const k of TK.blk) { const i = Math.min(cw - 1, k[0] / 2 / cs | 0), j = Math.min(ch - 1, k[1] / 2 / cs | 0); if (i >= 0 && j >= 0) occ[j * cw + i] = 1; }
   const ixx = new Float64Array(W1 * (h + 1)), ixy = new Float64Array(W1 * (h + 1)), iyy = new Float64Array(W1 * (h + 1));
   for (let y = 0; y < h; y++) { let rxx = 0, rxy = 0, ryy = 0;
     for (let x = 0; x < w; x++) { let gx = 0, gy = 0; if (x > 0 && y > 0 && x < w - 1 && y < h - 1) { const q = y * w + x; gx = (d[q + 1] - d[q - 1]) * .5; gy = (d[q + w] - d[q - w]) * .5; }
@@ -1051,7 +1065,7 @@ function tkDetect(P, pts, max) {
   const thr = Math.max(60, .02 * top), add = [];
   for (let c = 0; c < cw * ch; c++) if (best[c] > thr) add.push(c);
   add.sort((p, q) => best[q] - best[p]);
-  for (const c of add) { if (pts.length >= max) break; pts.push({ x: bx[c] * 2 + 1, y: by[c] * 2 + 1, q: null, n: null, wt: 0, bad: 0, kx: null, ky: null }); }
+  for (const c of add) { if (pts.length >= max) break; pts.push({ x: bx[c] * 2 + 1, y: by[c] * 2 + 1, q: null, n: null, wt: 0, bad: 0, kx: null, ky: null, t: false, z0: 1, b0: null }); }
 }
 // picture directions (right, up) to the phone's own (toward its right edge, toward its top edge) and back, for a picture that arrives
 // turned by a quarter turns
@@ -1100,11 +1114,15 @@ function tkRay(x, y, o, f, cx, cy) {
    with their places a third of a second ago under seven candidate figures, and the misfit of each is added up. The best one is used.
    On a real phone the tally is kept between visits, so this is learned once. */
 const TKC = [-.18, -.12, -.06, 0, .06, .12, .18];
-function tkCalLoad() { tkCalReset(); try { const d = JSON.parse(localStorage.getItem('drypour.lens1') || 'null'); if (d && d.J && d.J.length === 7 && d.fk > .5 && d.fk < 1) { TK.J = d.J; TK.Jn = d.Jn; CAMK.fk = d.fk; } } catch (e) {} }
-function tkCalSave() { try { localStorage.setItem('drypour.lens1', JSON.stringify({ J: TK.J.map(v => Math.round(v)), Jn: Math.round(TK.Jn), fk: Math.round(CAMK.fk * 1e4) / 1e4 })); } catch (e) {} }
+function tkCalLoad() { tkCalReset(); try { const d = JSON.parse(localStorage.getItem('drypour.lens2') || 'null'); if (d && d.J && d.J.length === 7 && d.fk > .5 && d.fk < 1) { TK.J = d.J; TK.Jn = d.Jn; CAMK.fk = d.fk; } } catch (e) {} }
+function tkCalSave() { try { localStorage.setItem('drypour.lens2', JSON.stringify({ J: TK.J.map(v => Math.round(v)), Jn: Math.round(TK.Jn), fk: Math.round(CAMK.fk * 1e4) / 1e4 })); } catch (e) {} }
 function tkCalReset() { TK.J = [0, 0, 0, 0, 0, 0, 0]; TK.Jn = 0; TK.fk0 = CAMK.fk0; CAMK.fk = CAMK.fk0; TK.ko = null; }
 function tkCal(o, w, h) {
-  const cx = w / 2, cy = h / 2, L = Math.max(w, h), pts = TK.pts.filter(p => p.kx != null && p.w > 0); if (pts.length < 20) return false;
+  // (every candidate is judged on the same patches: those in usable view under all seven. Otherwise a figure that pushes the awkward
+  // far-off patches out of view would look better only because it was marked on fewer of them.)
+  const cx = w / 2, cy = h / 2, L = Math.max(w, h), pts = TK.pts.filter(p => { if (p.kx == null || !(p.w > 0)) return false;
+    for (let k = 0; k < 7; k++) { const f = TK.fk0 * (1 + TKC[k]) * L; if (!tkRay(p.kx, p.ky, TK.ko, f, cx, cy) || !tkRay(p.x, p.y, o, f, cx, cy)) return false; } return true; });
+  if (pts.length < 20) return false;
   const J = []; let used = 0;
   for (let k = 0; k < 7; k++) { const f = TK.fk0 * (1 + TKC[k]) * L, A = []; let sw = 0, ax = 0, ay = 0, bx = 0, by = 0;
     for (const p of pts) { const u = tkRay(p.kx, p.ky, TK.ko, f, cx, cy), v = tkRay(p.x, p.y, o, f, cx, cy); if (!u || !v) continue; const wt = u[2] * v[2]; A.push([u, v, wt]); sw += wt; ax += wt * v[0]; ay += wt * v[1]; bx += wt * u[0]; by += wt * u[1]; }
@@ -1121,17 +1139,23 @@ function tkCal(o, w, h) {
   const fk = TK.fk0 * (1 + off), was = CAMK.fk; CAMK.fk += (fk - CAMK.fk) * .5;
   return Math.abs(CAMK.fk / was - 1) > .003;
 }
+// let go of the surface: start again from here when it is next seen, carrying on from the last known position
+function tkLose() {
+  TK.Z0 = [TK.Z0[0] * TK.z[0] - TK.Z0[1] * TK.z[1], TK.Z0[1] * TK.z[0] + TK.Z0[0] * TK.z[1]]; TK.B0 = TK.Bt.slice(); TK.z = [1, 0]; TK.b = [0, 0]; TK.map = false; TK.prov = 0; TK.n = 0; TK.ko = null; TK.zl = TK.bl = null;
+  for (const p of TK.pts) { p.q = null; p.bad = 0; p.t = false; }
+}
 // one picture: g = brightness of each pixel, o = the phone's orientation when it was taken. Returns true while the surface is being followed.
 function tkFrame(g, w, h, o) {
   if (TK.swap) { tkReset(); tkCalReset(); }                  // the pictures turned out to arrive another way up: start afresh with that
   const f = TK.f = CAMK.fk * Math.max(w, h), cx = w / 2, cy = h / 2, P = tkPyr(g, w, h); TK.frames++;
+  TK.tn = 1;
   if (TK.prev && TK.prev[0].w === w && TK.prev[0].h === h) {
     // Where should each patch be now? The phone's turning is known exactly from its sensors, and its travel is assumed to carry on as
     // in the last frame. Starting the search there is what keeps hold of the surface through a fast drop or a quick tip of the jug.
     const keep = [], z0 = TK.map ? TK.z : [1, 0], b0 = TK.map ? TK.b : [0, 0], go = TK.map && TK.zl;
     const z1 = go ? [2 * z0[0] - TK.zl[0], 2 * z0[1] - TK.zl[1]] : z0, b1 = go ? [2 * b0[0] - TK.bl[0], 2 * b0[1] - TK.bl[1]] : b0, m1 = z1[0] * z1[0] + z1[1] * z1[1] || 1;
     // how far the phone turned since the last picture: between about half a degree and four is a clean test of which way up pictures arrive
-    const po = TK.po, tn = po ? Math.max(1 - (o.Zc[0] * po.Zc[0] + o.Zc[1] * po.Zc[1] + o.Zc[2] * po.Zc[2]), 1 - (o.Y[0] * po.Y[0] + o.Y[1] * po.Y[1] + o.Y[2] * po.Y[2])) : 0, vote = tn > 5.5e-5 && tn < 2.5e-3; let nvt = 0;
+    const po = TK.po, tn = TK.tn = po ? Math.max(1 - (o.Zc[0] * po.Zc[0] + o.Zc[1] * po.Zc[1] + o.Zc[2] * po.Zc[2]), 1 - (o.Y[0] * po.Y[0] + o.Y[1] * po.Y[1] + o.Y[2] * po.Y[2])) : 0, vote = tn > 5.5e-5 && tn < 2.5e-3; let nvt = 0;
     for (const p of TK.pts) {
       let g0x = 0, g0y = 0; const x0 = p.x, y0 = p.y;
       if (p.n) { const qx = z0[0] * p.n[0] - z0[1] * p.n[1] + b0[0] - b1[0], qy = z0[1] * p.n[0] + z0[0] * p.n[1] + b0[1] - b1[1], e = tkPix(o, (qx * z1[0] + qy * z1[1]) / m1, (qy * z1[0] - qx * z1[1]) / m1, f, cx, cy);
@@ -1142,15 +1166,26 @@ function tkFrame(g, w, h, o) {
   // each patch as a direction in the world, then as the spot where it meets a level surface one unit below the camera
   let nv = 0;
   for (const p of TK.pts) { const u = tkRay(p.x, p.y, o, f, cx, cy); if (u) { p.n = u; p.wt = u[2]; nv++; } else p.n = null; }
+  // Tipped back to within 35 degrees of upright, the camera is looking across the room rather than down. What little of the surface
+  // is still in view is far off and seen edge-on, which measures badly, so the camera lets go until the phone is tipped over again.
+  if (TK.map && o.Zc[2] < CAMK.up) tkLose();
   if (!TK.map) {
-    if (nv >= 15) { for (const p of TK.pts) p.q = p.n ? p.n.slice() : null; TK.z = [1, 0]; TK.b = [0, 0]; TK.zl = TK.bl = null; TK.map = true; TK.maps++; TK.n = nv; }
+    // The surface is only picked up while the camera looks down at what is under the phone (tipped forward 40 degrees or more).
+    // Held upright it faces a wall or the room, and nothing there may be mistaken for the surface.
+    // Even then only what is close to straight below (within 40 degrees) is believed at once: further out, a wall behind the bench
+    // would be in the picture too, so everything out there starts on probation like any patch that turns up later.
+    let nn = 0; for (const p of TK.pts) if (p.n && p.n[2] > CAMK.near) nn++;
+    // If the phone is still swinging over fast at that moment, this first layout is provisional: a picture matched to an orientation a
+    // hundredth of a second out lays the surface out slightly stretched. It is laid out afresh at the first moment the phone turns
+    // slowly (see below), keeping the position the provisional one had reached.
+    if (nn >= 12 && o.Zc[2] > CAMK.down) { TK.prov = TK.tn < 6e-5 ? 0 : 1; for (const p of TK.pts) { p.q = p.n ? p.n.slice() : null; p.t = !!p.n && p.n[2] > CAMK.near; p.bad = 0; p.z0 = 1; p.b0 = [0, 0]; } TK.mf = TK.frames; TK.z = [1, 0]; TK.b = [0, 0]; TK.zl = TK.bl = null; TK.map = true; TK.maps++; TK.n = nn; }
   } else {
     // start from where the phone was expected to be, and be forgiving at first: after a fast move every patch is some way off
     let z = TK.z, b = TK.b, n = 0, rs = 0, ok = true;
     if (TK.zl) { z = [2 * z[0] - TK.zl[0], 2 * z[1] - TK.zl[1]]; b = [2 * b[0] - TK.bl[0], 2 * b[1] - TK.bl[1]]; }
     for (let it = 0; it < 5; it++) { const cut = it === 0 ? 24 : it === 1 ? 10 : 4;
       let sw = 0, nx = 0, ny = 0, qx = 0, qy = 0; n = 0; rs = 0; const zm = Math.hypot(z[0], z[1]);
-      for (const p of TK.pts) { if (!p.q || !p.n) { p.w = 0; continue; }
+      for (const p of TK.pts) { if (!p.q || !p.n || !p.t) { p.w = 0; continue; }
         const rx = p.q[0] - (z[0] * p.n[0] - z[1] * p.n[1] + b[0]), ry = p.q[1] - (z[1] * p.n[0] + z[0] * p.n[1] + b[1]), r = Math.hypot(rx, ry) * f * p.wt / zm, u = r / cut;   // misfit in pixels
         p.r = r; p.w = u < 1 ? p.wt * (1 - u * u) * (1 - u * u) : 0; if (u < 1) { n++; rs += r * r; }
         sw += p.w; nx += p.w * p.n[0]; ny += p.w * p.n[1]; qx += p.w * p.q[0]; qy += p.w * p.q[1]; }
@@ -1161,23 +1196,38 @@ function tkFrame(g, w, h, o) {
       z = [re / den, im / den]; b = [qx - (z[0] * nx - z[1] * ny), qy - (z[1] * nx + z[0] * ny)];
     }
     TK.zl = ok ? TK.z : null; TK.bl = ok ? TK.b : null;
-    if (!ok) {                       // lost the surface: start again from here, carrying on from the last known position
-      TK.Z0 = [TK.Z0[0] * TK.z[0] - TK.Z0[1] * TK.z[1], TK.Z0[1] * TK.z[0] + TK.Z0[0] * TK.z[1]]; TK.B0 = TK.Bt.slice(); TK.z = [1, 0]; TK.b = [0, 0]; TK.map = false; TK.n = 0; TK.ko = null;
-      for (const p of TK.pts) { p.q = null; p.bad = 0; }
-    } else {
+    if (!ok) tkLose();
+    else {
       TK.z = z; TK.b = b; TK.n = n; TK.rms = Math.sqrt(rs / n);
-      const keep = [];
-      for (const p of TK.pts) { if (p.n && !p.q) p.q = [z[0] * p.n[0] - z[1] * p.n[1] + b[0], z[1] * p.n[0] + z[0] * p.n[1] + b[1]];
-        else if (p.q && p.n) { p.bad = p.r > 4 ? p.bad + 1 : 0; if (p.bad >= 3) continue; }
+      // A patch that comes into view later is not believed straight away. It is placed on the surface where it would be if it were
+      // part of it, and watched. Once the phone has moved a little (a twentieth of its height) a patch that really is on the surface
+      // is still where it was placed; something standing up off it, or a wall behind it, has slid away and is dropped.
+      // (For the first half second after the surface is picked up everything in view is taken on trust, as the first patches were:
+      // the phone is still being tipped over, and most of the surface has only just come into view.)
+      const zm = Math.hypot(z[0], z[1]);
+      if (TK.prov && (TK.tn < 6e-5 || ++TK.prov > 20)) {     // the provisional layout is replaced: every patch goes back on the surface where it is seen now
+        for (const p of TK.pts) if (p.q) { p.q = p.n ? [z[0] * p.n[0] - z[1] * p.n[1] + b[0], z[1] * p.n[0] + z[0] * p.n[1] + b[1]] : null; p.z0 = zm; p.b0 = [b[0], b[1]]; }
+        TK.prov = 0; TK.mf = TK.frames; TK.ko = null; }
+      const keep = [], found = TK.frames - TK.mf < 15;
+      for (const p of TK.pts) {
+        if (p.n && !p.q) { p.q = [z[0] * p.n[0] - z[1] * p.n[1] + b[0], z[1] * p.n[0] + z[0] * p.n[1] + b[1]]; p.t = found && p.n[2] > CAMK.near; p.bad = 0; p.z0 = zm; p.b0 = [b[0], b[1]]; }
+        else if (p.q && p.n && !p.t) {
+          const r = Math.hypot(p.q[0] - (z[0] * p.n[0] - z[1] * p.n[1] + b[0]), p.q[1] - (z[1] * p.n[0] + z[0] * p.n[1] + b[1])) * f * p.wt / zm; p.r = r;
+          if (r > 4) { TK.blk.push([p.x, p.y, TK.frames + 20]); continue; }
+          if (r < 2 && (Math.hypot(b[0] - p.b0[0], b[1] - p.b0[1]) > .05 * zm || Math.abs(zm / p.z0 - 1) > .05)) { p.t = true; p.bad = 0; } }
+        else if (p.q && p.n) { p.bad = p.r > 4 ? p.bad + 1 : 0; if (p.bad >= 3) { TK.blk.push([p.x, p.y, TK.frames + 20]); continue; } }
         keep.push(p); }
       TK.pts = keep;
       // lens check: compare with a frame from a moment ago once the phone has turned, dropped or travelled enough to tell lenses apart
-      if (!TK.ko || TK.frames - TK.kn > 45) tkKey(o);
+      // (only between two moments when the phone is turning slowly: while it turns fast, a picture matched to an orientation a
+      // hundredth of a second out would be blamed on the lens)
+      if (TK.prov || TK.tn > 1.5e-4) { if (TK.ko && TK.frames - TK.kn > 45) TK.ko = null; }
+      else if (!TK.ko || TK.frames - TK.kn > 45) tkKey(o);
       else if (TK.frames - TK.kn >= 8) {
         const dot = o.Zc[0] * TK.ko.Zc[0] + o.Zc[1] * TK.ko.Zc[1] + o.Zc[2] * TK.ko.Zc[2], zr = Math.hypot(z[0], z[1]) / Math.hypot(TK.kz[0], TK.kz[1]);
         if (dot < .9976 || Math.abs(zr - 1) > .08 || Math.hypot(b[0] - TK.kb[0], b[1] - TK.kb[1]) > .1 * Math.hypot(z[0], z[1])) {
           if (tkCal(o, w, h)) { const f2 = CAMK.fk * Math.max(w, h); TK.f = f2;       // the lens figure moved: put every patch back on the surface with the new one
-            for (const p of TK.pts) { const u = tkRay(p.x, p.y, o, f2, cx, cy); p.n = u; p.wt = u ? u[2] : 0; if (p.q) p.q = u ? [z[0] * u[0] - z[1] * u[1] + b[0], z[1] * u[0] + z[0] * u[1] + b[1]] : null; } }
+            for (const p of TK.pts) { const u = tkRay(p.x, p.y, o, f2, cx, cy); p.n = u; p.wt = u ? u[2] : 0; if (p.q) p.q = u ? [z[0] * u[0] - z[1] * u[1] + b[0], z[1] * u[0] + z[0] * u[1] + b[1]] : null; p.z0 = zm; p.b0 = [b[0], b[1]]; } }
           tkKey(o); }
       }
     }
@@ -1196,7 +1246,7 @@ function tkFrame(g, w, h, o) {
    the phone moves briskly in any direction (circling, a wiggle, the drop to the surface): the motion sensors feel that in real
    units, the camera sees the same move as a fraction.
    The picture never leaves the phone and is never kept: each frame is shrunk, measured and thrown away. */
-const CAMK = { fk: .72, fk0: .72, lat: .07, off: [2.2, -1.5], h0: 25, dn: 1500, gv: 2.5, gc: .7 };     // dn: how noisy the sensors' side of the height comparison is against the camera's (see sclSight); focal length as a share of the frame's long side (first guess: an iPhone's main camera; refined in track.js); assumed capture delay, s; camera's place from the middle of the top edge, cm (right, up the phone); first guess at the height above the bench, cm
+const CAMK = { fk: .72, fk0: .72, lat: .07, off: [2.2, -1.5], h0: 25, dn: 1500, gv: 2.5, gc: .7, down: .64, up: .574, near: .59 };     // dn: how noisy the sensors' side of the height comparison is against the camera's (see sclSight); focal length as a share of the frame's long side (first guess: an iPhone's main camera; refined in track.js); assumed capture delay, s; camera's place from the middle of the top edge, cm (right, up the phone); first guess at the height above the bench, cm
 const tNow = () => replay ? replay.t : performance.now() / 1000, camAge = () => tNow() - cam.seen;
 const scl = { v: [0, 0, 0], gl: [0, 0, 0], hp: [0, 0, 0], dg: [0, 0, 0], ys: [0, 0, 0], yl: [0, 0, 0], hist: [], on: false, xl: [0, 0, 1], xh: [0, 0, 0], dx: [0, 0, 0], dxl: [0, 0, 0], t: 0, maps: 0, Sxx: 0, Syy: 0, Sxy: 0 };
 function sclReset() {
@@ -1245,12 +1295,10 @@ function camSight(g, w, h, tcap) {
   const o = rotOf(q.a, q.b, q.g); cam.frames++;
   // the surface has to be followed for a third of a second on end before the camera is believed: a lock that comes and goes is worse than none
   if (!tkFrame(g, w, h, o) || TK.n < 12) { cam.ok = false; cam.run = 0; return; }
-  if (++cam.run < 10) return;
-  sclSight([TK.Bt[0], TK.Bt[1], TK.A], tcap);
   const r = CAMK.off, lev = [o.X[0] * r[0] + o.Y[0] * r[1], o.X[1] * r[0] + o.Y[1] * r[1], o.X[2] * r[0] + o.Y[2] * r[1]];     // from the spout to the camera, cm
   const sx = (cfg.invX ? -1 : 1) * cfg.scale, sy = (cfg.invY ? -1 : 1) * cfg.scale, sz = (cfg.invZ ? -1 : 1) * cfg.scale;
   if (cam.u0 && cam.maps !== TK.maps) {
-    // The surface was lost for a moment (a very fast move blurs the picture) and has been found again. The camera cannot know how far
+    // The surface was lost for a moment (a very fast move blurs the picture) and has been found again (this is done at the first look, before the camera is believed again). The camera cannot know how far
     // the phone travelled in between; the motion sensors can, and fast moves are what they are good at. So the camera carries on
     // from where the blended estimate had got to when this frame was taken.
     cam.maps = TK.maps;
@@ -1259,9 +1307,14 @@ function camSight(g, w, h, tcap) {
       const p0 = (w[0] + cam.ref[0]) / sx, p1 = (w[1] + cam.ref[1]) / sy, U = (w[2] + cam.ref[2]) / sz, F = cam.F, H = cam.H, E = p0 * F[1] + p1 * F[0], N = -p0 * F[0] + p1 * F[1];
       tkAnchor(cam.u0[2] + (U + lev[2] - cam.l0[2]) / H, cam.u0[0] + (E + lev[0] - cam.l0[0]) / H, cam.u0[1] + (N + lev[1] - cam.l0[1]) / H); }
   }
-  // The camera's starting point is taken once the jug has stopped being tipped quickly: while it turns fast, a frame matched to an
-  // orientation even a hundredth of a second out is a poor measurement. Until then the motion sensors carry the estimate.
-  if (!cam.u0) { if (!flowed || (mo.gyro > 25 && tNow() - cam.tFlow < .7)) return; cam.maps = TK.maps; const F = mo.F0, c = Math.cos(TK.rot), s = Math.sin(TK.rot); cam.u0 = [TK.Bt[0], TK.Bt[1], TK.A]; cam.l0 = lev; cam.F = [F[0] * c - F[1] * s, F[0] * s + F[1] * c]; }
+  // The camera's starting point is noted at the first good look at the surface after milk starts to flow and the jug has stopped being
+  // tipped quickly (while it turns fast, a frame matched to an orientation even a hundredth of a second out is a poor measurement).
+  // It is only used once the camera is believed, a third of a second later, but it counts from this moment.
+  if (cam.c0 && cam.c0.maps !== TK.maps) cam.c0 = null;
+  if (!cam.u0 && !cam.c0 && flowed && !TK.prov && !(mo.gyro > 25 && tNow() - cam.tFlow < .7)) { const F = mo.F0, c = Math.cos(TK.rot), s = Math.sin(TK.rot); cam.c0 = { maps: TK.maps, u0: [TK.Bt[0], TK.Bt[1], TK.A], l0: lev, F: [F[0] * c - F[1] * s, F[0] * s + F[1] * c], t: tcap }; }
+  if (++cam.run < 10) return;
+  sclSight([TK.Bt[0], TK.Bt[1], TK.A], tcap);
+  if (!cam.u0) { if (!cam.c0) return; cam.maps = TK.maps; cam.u0 = cam.c0.u0; cam.l0 = cam.c0.l0; cam.F = cam.c0.F; cam.t0 = cam.c0.t; cam.c0 = null; }
   const H = cam.H, E = H * (TK.Bt[0] - cam.u0[0]) - (lev[0] - cam.l0[0]), N = H * (TK.Bt[1] - cam.u0[1]) - (lev[1] - cam.l0[1]), U = H * (TK.A - cam.u0[2]) - (lev[2] - cam.l0[2]), F = cam.F;
   const p = [(E * F[1] - N * F[0]) * sx, (E * F[0] + N * F[1]) * sy, U * sz];
   if (!(isFinite(p[0]) && isFinite(p[1]) && isFinite(p[2]))) { cam.ok = false; cam.run = 0; cam.u0 = null; tkReset(); sclReset(); return; }
@@ -1363,7 +1416,10 @@ function makeVPhone(cmds, opt) {
   // surface, 'plain' = nearly featureless). Thirty times a second the true position and orientation of the phone are used to draw what
   // a camera at its top edge would see, with a lens a little different from what the app assumes, grain, blur when it moves fast, a delay, and the odd lost frame.
   // The app is handed only that picture. h = how far the bench is below where the spout starts, cm.
-  const C = opt.cam ? Object.assign({ h: 22, fm: 1.06, delay: .07, tErr: .015, drop: .02, fps: 30, tex: 'bench', grain: 2, blur: 1, turn: 0, shade: 0 }, opt.cam === true ? {} : opt.cam) : null;
+  // The room around the bench can be put in too, because a real camera sees it: wall = a patterned wall that many cm in front of
+  // where the phone starts (what the camera faces while the phone is upright); edge = the bench stops that many cm behind the start
+  // and past it is the floor, 90 cm lower; box = things standing on the bench (their tops are 6 to 14 cm above it).
+  const C = opt.cam ? Object.assign({ h: 22, fm: 1.06, delay: .07, tErr: .015, drop: .02, fps: 30, tex: 'bench', grain: 2, blur: 1, turn: 0, shade: 0, wall: 0, edge: 0, box: 0 }, opt.cam === true ? {} : opt.cam) : null;
   const rnc = mulberry(opt.seed + 7919);      // its own dice, so the motion sensors' noise is the same with or without it
   const camQ = []; let camNext = 0, tex = null; const TN = 512, TS = C && C.h > 60 ? .5 : .125;      // pattern tile: 512 x 512, cm per cell
   if (C) {
@@ -1374,19 +1430,29 @@ function makeVPhone(cmds, opt) {
     for (let i = 0; i < TN * TN; i++) tex[i] = clamp(tex[i] + (rnc() - .5) * (plain ? 3 : 22), 15, 240);
   }
   let camPrev = null;
+  const boxes = C && C.box ? [[14, 26, -16, -4, 9], [10, 20, 6, 18, 14], [-8, 2, 12, 22, 6], [22, 34, -2, 8, 11]] : [];     // forward from, to; right from, to; height, cm
   function camShot(q, A) {
     if (rnc() < C.drop) return;
     const side = C.turn === 90 || C.turn === 270, W = side ? 240 : 180, H = side ? 180 : 240, f = CAMK.fk0 * 240 * C.fm, g = new Float32Array(W * H), o = CAMK.off, lum = 1 + .04 * Math.sin(t * 1.7);      // the exposure breathes a little
     // the shutter is open for a moment (C.blur of a sixtieth of a second), so a fast move smears the picture: three exposures are averaged
-    const taps = C.blur > 0 && camPrev ? 3 : 1, P = [];
+    const taps = C.blur > 0 && camPrev ? 3 : 1, P = [], room = C.wall || C.edge || C.box;
     for (let k = 0; k < taps; k++) { const u = taps > 1 ? 1 - C.blur * k / 2 : 1, mix = (a, b) => a.map((v, i) => b[i] + (v - b[i]) * u), B = camPrev || { p: q.p, X: A.X, Y: A.Y, Z: A.Z };
       const p = mix(q.p, B.p), X = mix(A.X, B.X), Y = mix(A.Y, B.Y), Z = mix(A.Z, B.Z);
       P.push({ X, Y, Z, c: [R0[0] * p[0] + F[0] * p[1] + X[0] * o[0] + Y[0] * o[1], R0[1] * p[0] + F[1] * p[1] + X[1] * o[0] + Y[1] * o[1], p[2] + C.h + X[2] * o[0] + Y[2] * o[1]] }); }
     for (let v = 0, i = 0; v < H; v++) for (let u = 0; u < W; u++, i++) {
       const dd = tkDir(C.turn, (u + .5 - W / 2) / f, -(v + .5 - H / 2) / f), dx = dd[0], dy = dd[1]; let sum = 0;
       for (const T of P) { const wz = T.X[2] * dx + T.Y[2] * dy - T.Z[2]; let val = 118;
-        if (wz < -.03) { const s = T.c[2] / -wz;
+        if (!room) { if (wz < -.03) { const s = T.c[2] / -wz;
           if (s < 500) { const X = (T.c[0] + s * (T.X[0] * dx + T.Y[0] * dy - T.Z[0])) / TS, Y = (T.c[1] + s * (T.X[1] * dx + T.Y[1] * dy - T.Z[1])) / TS, x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, r0 = (y0 & 511) * TN, r1 = ((y0 + 1) & 511) * TN, a0 = x0 & 511, a1 = (x0 + 1) & 511;
+            val = (tex[r0 + a0] * (1 - fx) + tex[r0 + a1] * fx) * (1 - fy) + (tex[r1 + a0] * (1 - fx) + tex[r1 + a1] * fx) * fy; } } }
+        else { // with a room: the nearest thing along this line of sight, out of bench, floor past its edge, tops of things on it, and the wall
+          const wx = T.X[0] * dx + T.Y[0] * dy - T.Z[0], wy = T.X[1] * dx + T.Y[1] * dy - T.Z[1], wf = wx * F[0] + wy * F[1], wr = wx * R0[0] + wy * R0[1], cf = T.c[0] * F[0] + T.c[1] * F[1], cr = T.c[0] * R0[0] + T.c[1] * R0[1];
+          let s = 1e9, tx = 0, ty = 0, sc = TS;
+          if (wz < -.03) { s = T.c[2] / -wz; tx = T.c[0] + s * wx; ty = T.c[1] + s * wy;
+            if (C.edge && cf + s * wf < -C.edge) { s = (T.c[2] + 90) / -wz; tx = T.c[0] + s * wx + 37; ty = T.c[1] + s * wy + 11; sc = .5; }
+            for (const b of boxes) { const sb = (T.c[2] - b[4]) / -wz, pf = cf + sb * wf, pr = cr + sb * wr; if (sb > 0 && sb < s && pf > b[0] && pf < b[1] && pr > b[2] && pr < b[3]) { s = sb; tx = pf * 1.3 + b[4] * 7; ty = pr * 1.3 + b[0]; sc = TS; } } }
+          if (C.wall && wf > 1e-3) { const sw = (C.wall - cf) / wf; if (sw > 0 && sw < s) { s = sw; tx = cr + sw * wr + 300; ty = T.c[2] + sw * wz + 200; sc = TS * 2; } }
+          if (s < 900) { const X = tx / sc, Y = ty / sc, x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, r0 = (y0 & 511) * TN, r1 = ((y0 + 1) & 511) * TN, a0 = x0 & 511, a1 = (x0 + 1) & 511;
             val = (tex[r0 + a0] * (1 - fx) + tex[r0 + a1] * fx) * (1 - fy) + (tex[r1 + a0] * (1 - fx) + tex[r1 + a1] * fx) * fy; } }
         sum += val; }
       // the phone's own shadow under a ceiling light: a dark patch that stays put in the picture however the phone moves
@@ -1517,7 +1583,7 @@ function hud() {
   gTilt.querySelector('.needle').style.bottom = (clamp(touchTilt, 0, 90) / 90 * 100) + '%'; gTilt.querySelector('.val').textContent = Math.round(touchTilt) + '°'; gTilt.setAttribute('aria-valuenow', Math.round(touchTilt));
   gZ.querySelector('.needle').style.bottom = (clamp((touchZ + 1.5) / 13.5, 0, 1) * 100) + '%'; gZ.querySelector('.val').textContent = ST.fall.toFixed(0); gZ.setAttribute('aria-valuenow', touchZ.toFixed(1));
   if (state === 'ready' && !replay && mode === 'tilt') coach(tilt >= 28
-    ? 'Stand the phone upright to begin: it is tipped ' + Math.round(tilt / 5) * 5 + '° now, and a full jug held like that would already be pouring. <em>The camera does not need to see the bench yet. It finds it when you tip forward to pour.</em>'
+    ? 'Stand the phone upright to begin: it is tipped ' + Math.round(tilt / 5) * 5 + '° now, and a full jug held like that would already be pouring. <em>The camera ignores whatever it faces while the phone is upright (a wall, the room). It picks up the bench when you tip forward to pour.</em>'
     : 'Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.' + (cfg.cam && !cam.on ? ' <em>The camera did not start' + (cam.err ? ' (' + cam.err + ')' : '') + ', so only the motion sensors are tracking and height will be rough.</em>' : ''));
   if (state === 'pouring' && !replay) {
     const f = fillNow(), ph = mode === 'tilt', help = ph && cfg.ease && !camLive();
@@ -1538,7 +1604,7 @@ function refreshUI() {
   if (replay) { go.disabled = false; go.textContent = 'Stop'; coach('Claude is pouring this one by moving a simulated phone. The jug you see is only what the app worked out from that phone\'s ' + (cam.sim ? 'back camera and motion sensors.' : 'motion sensors.')); }
   else if (state === 'idle') {
     go.disabled = false; go.textContent = 'Start pour';
-    coach(mode === 'tilt' ? (cfg.cam ? 'Your phone is the jug and its top edge is the spout. Stand at a bench or table and pour over it. Tipped forward, the back camera looks down at the bench and measures how the phone moves, so lower it, bring it forward and back, and move it side to side just as you would a jug. <em>Start with the phone upright; the camera picks up the bench when you tip forward. Pour over something with detail on it, not a bare white top. Lock screen rotation. The picture never leaves your phone.</em>'
+    coach(mode === 'tilt' ? (cfg.cam ? 'Your phone is the jug and its top edge is the spout. Stand at a bench or table and pour over it. Tipped forward, the back camera looks down at the bench and measures how the phone moves, so lower it, bring it forward and back, and move it side to side just as you would a jug. <em>Start with the phone upright. Whatever the camera faces then (a wall, the room) is ignored; it starts measuring from the bench once you tip forward. Pour over something with detail on it, not a bare white top. Lock screen rotation. The picture never leaves your phone.</em>'
         : 'Your phone is the jug and its top edge is the spout. Stand, hold it upright, tip the top forward to pour. Lower it in one clear move to bring the jug down; swing the top left and right to aim; wiggle for layers. <em>Lock screen rotation.</em>')
       : 'Drag on the cup to aim. Left slider tips the jug, right slider sets its height. High and thin dives under; low and full floats foam. <em>Keys: arrows tilt, W and S height.</em>');
   } else if (state === 'ready') { go.disabled = false; go.textContent = 'Cancel'; if (replay || mode !== 'tilt') coach('Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.'); }

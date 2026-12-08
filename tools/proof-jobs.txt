@@ -23,6 +23,9 @@ heart turn90 turn=90
 heart turn270 turn=270
 heart shadow shade=1
 heart delay200 camdelay=0.2
+heart wall25 pre=lean wall=25 bench=30
+heart wall40 pre=wave wall=40
+heart room pre=still wall=40 edge=12 box=1
 heart fps15 camfps=15
 heart nocam cam=0
 heart_sensors_only s1 seed=1
@@ -54,6 +57,9 @@ rosetta turn90 turn=90
 rosetta turn270 turn=270
 rosetta shadow shade=1
 rosetta delay200 camdelay=0.2
+rosetta wall25 pre=lean wall=25 bench=30
+rosetta wall40 pre=wave wall=40
+rosetta room pre=still wall=40 edge=12 box=1
 rosetta fps15 camfps=15
 rosetta nocam cam=0
 rosetta_sensors_only s1 seed=1

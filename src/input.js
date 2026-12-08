@@ -68,7 +68,7 @@ function trackStep(T, a, gyro, dt) {
   strokeStep(T.up, a[2], dt);
 }
 const mo = { on: false, seen: 0, a: 0, b: 90, g: 0, sgn: 1, sgnAcc: 0, F0: [0, 1], raw0: [0, 0, 0], tr: null, acc: [0, 0, 0], dv: [0, 0, 0], gyro: 0, hz: 60 };
-const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, sim: false, run: 0, vw: 0, vh: 0, fps: 0, cap: false, log: [], p: [0, 0, 0], ref: null, F: null, u0: null, l0: null, H: 25, tcap: 0, seen: -9, n: 0, frames: 0, err: '' };
+const off = { x: 0, y: 0, z: 0 }, cam = { on: false, ok: false, sim: false, run: 0, vw: 0, vh: 0, fps: 0, cap: false, log: [], p: [0, 0, 0], ref: null, F: null, u0: null, c0: null, t0: 0, l0: null, H: 25, tcap: 0, seen: -9, n: 0, frames: 0, err: '' };
 const ohist = [];                             // the last half second of orientation readings, so a camera frame can be matched to the pose it was taken in
 const fus = { e: [0, 0, 0], r: [0, 0, 0], l: [0, 0, 0], h: [], buf: [], S: null, a0: [0, 0, 0], camT: 0, lastT: 0, T: .15, kv: 1 };   // the blended estimate of spout travel since first flow
 const rec = { on: false, done: false, rows: [], t0: 0, n: 0 };
@@ -134,7 +134,7 @@ function rawSpout(o) {
 function onFirstFlow() {
   if (mode !== 'tilt' || !mo.tr) return;
   mo.raw0 = rawSpout(rot()); off.x = off.y = off.z = 0; eased = 0; strike = false; autoZ = HOME.z;
-  fus.e = [0, 0, 0]; fus.r = mo.raw0.slice(); fus.l = spoutAxis(rot()).map(v => JUG.L * v); std.lp = [0, 0]; std.bk = [0, 0]; fus.S = null; fus.a0 = [0, 0, 0]; fus.buf = []; fus.h = []; cam.ref = null; cam.u0 = null; cam.seen = -9; cam.tFlow = tNow();
+  fus.e = [0, 0, 0]; fus.r = mo.raw0.slice(); fus.l = spoutAxis(rot()).map(v => JUG.L * v); std.lp = [0, 0]; std.bk = [0, 0]; fus.S = null; fus.a0 = [0, 0, 0]; fus.buf = []; fus.h = []; cam.ref = null; cam.u0 = null; cam.c0 = null; cam.seen = -9; cam.tFlow = tNow();
 }
 // Blend. While the camera can see the bench, the estimate is built the way a navigation filter builds one. The motion sensors'
 // acceleration is added up into speed and travel from moment to moment: quick, but it wanders within a second. Every camera
@@ -156,22 +156,34 @@ function fuse(o, dt) {
     let h = null; for (let i = fus.h.length - 1; i >= 0; i--) if (fus.h[i].t <= cam.tcap) { h = fus.h[i]; break; }
     if (h) {
       // The camera's zero: where it says the phone was, against where the estimate was, at the start of the pour.
-      if (!cam.ref) cam.ref = [cam.p[0] - h.e[0], cam.p[1] - h.e[1], cam.p[2] - h.e[2]];
+      // (the camera has been counting since its starting point, a moment before it was believed: line it up with the estimate as of then)
+      const first = !cam.ref || !S;       // the first sighting of the pour, or the first after the camera had let go
+      // (If the camera's first look came within a second of the milk starting, the spout is taken not to have moved in between. The
+      // sensors' own guess for that moment is no better: it is thrown about by the jug having just been swung over.)
+      // (After the camera had let go and picked the surface up again, its zero stays as it was: it was already lined up with the
+      // estimate at that first look back.)
+      if (!cam.ref) { if (cam.t0 - cam.tFlow < 1) cam.ref = [0, 0, 0];
+        else { let h0 = fus.h[0]; for (let i = fus.h.length - 1; i >= 0; i--) if (fus.h[i].t <= cam.t0) { h0 = fus.h[i]; break; } cam.ref = [-h0.e[0], -h0.e[1], -h0.e[2]]; } }
       if (!S) S = fus.S = { t: h.t, p: h.e.slice(), v: [0, 0, 0], a: fus.a0.slice() };
       fusRun(S, cam.tcap);
       const d = clamp(cam.tcap - fus.lastT, .01, .1), T = fus.T, wg = 1 / (1 + mo.gyro * mo.gyro / 6400), kp = wg * Math.min(.8, 3 * d / T), kv = wg * 3 * d / (T * T), ka = wg * fus.kv * d / (T * T * T);     // trusted less while the phone turns fast
-      for (let i = 0; i < 3; i++) { const er = cam.p[i] - cam.ref[i] - S.p[i]; S.p[i] += kp * er; S.v[i] += kv * er; S.a[i] = clamp(S.a[i] - ka * er, -80, 80); }
+      // the first sighting simply sets where the phone is (a small step); after that, sightings correct it
+      if (first) for (let i = 0; i < 3; i++) S.p[i] = cam.p[i] - cam.ref[i];
+      else for (let i = 0; i < 3; i++) { const er = cam.p[i] - cam.ref[i] - S.p[i]; S.p[i] += kp * er; S.v[i] += kv * er; S.a[i] = clamp(S.a[i] - ka * er, -80, 80); }
+      if (mo.gyro < 60) for (let i = 0; i < 3; i++) fus.a0[i] += (S.a[i] - fus.a0[i]) * Math.min(1, d);       // the sensors' lean, remembered from calm moments for after a gap
       fus.lastT = cam.tcap;
     }
   }
-  if (!seen && S) { fus.a0 = S.a.slice(); S = fus.S = null; }
+  if (!seen && S) S = fus.S = null;
   if (S) { const N = { t: S.t, p: S.p.slice(), v: S.v.slice(), a: S.a }; fusRun(N, t); for (let i = 0; i < 3; i++) e[i] = N.p[i]; }
   // sensors alone: quick sideways travel and whole up-and-down moves are measured, the rest is a guess from how the phone is tipped
-  else for (let i = 0; i < 3; i++) e[i] += r[i] - fus.r[i];
+  // (for the first second of a pour with the camera on, while it is still finding the bench, the spout is held where the pour began:
+  // the jug has only just been swung over, and the sensors' reading of that swing is not worth passing on)
+  else if (!(cam.on && !cam.ref && t - cam.tFlow < 1)) for (let i = 0; i < 3; i++) e[i] += r[i] - fus.r[i];
   for (let i = 0; i < 3; i++) { fus.r[i] = r[i]; fus.l[i] = lev[i]; }
   return keep(e, t);
 }
-function keep(e, t) { fus.h.push({ t, e: e.slice() }); if (fus.h.length > 24) fus.h.shift(); return e; }
+function keep(e, t) { fus.h.push({ t, e: e.slice() }); if (fus.h.length > 60) fus.h.shift(); return e; }
 function readInput(dt) {
   if (mode !== 'tilt') {
     tilt = touchTilt; tip.x = ptr.x; tip.y = ptr.y + ST.thr; tip.z = Math.max(tipFloor(), touchZ); return;

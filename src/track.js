@@ -6,8 +6,8 @@
    slide together (the phone moved sideways or forward) or spread and shrink about the point under the camera (it moved down or up).
    Fitting that to all the patches gives the phone's movement in three directions as a fraction of its starting height.
    Patches that disagree with the rest (things standing up off the surface, anything moving) are dropped. */
-const TK = { f: 0, prev: null, pts: [], map: false, z: [1, 0], b: [0, 0], Z0: [1, 0], B0: [0, 0], A: 1, Bt: [0, 0], rot: 0, n: 0, rms: 0, frames: 0, maps: 0, ang: 0, zl: null, bl: null, ko: null, kn: 0, kz: null, kb: null, J: [0, 0, 0, 0, 0, 0, 0], Jn: 0, fk0: 0, scr: 0, off: 0, Ja: [0, 0, 0, 0], Jan: 0, po: null, swap: false };
-function tkReset() { TK.prev = null; TK.pts = []; TK.map = false; TK.z = [1, 0]; TK.b = [0, 0]; TK.Z0 = [1, 0]; TK.B0 = [0, 0]; TK.A = 1; TK.Bt = [0, 0]; TK.rot = 0; TK.n = 0; TK.frames = 0; TK.maps = 0; TK.zl = TK.bl = null; TK.ko = null; TK.po = null; TK.swap = false; }
+const TK = { f: 0, prev: null, pts: [], map: false, z: [1, 0], b: [0, 0], Z0: [1, 0], B0: [0, 0], A: 1, Bt: [0, 0], rot: 0, n: 0, rms: 0, frames: 0, maps: 0, ang: 0, zl: null, bl: null, ko: null, kn: 0, kz: null, kb: null, J: [0, 0, 0, 0, 0, 0, 0], Jn: 0, fk0: 0, scr: 0, off: 0, Ja: [0, 0, 0, 0], Jan: 0, po: null, swap: false, blk: [], mf: 0, tn: 1, prov: 0 };
+function tkReset() { TK.prev = null; TK.pts = []; TK.map = false; TK.z = [1, 0]; TK.b = [0, 0]; TK.Z0 = [1, 0]; TK.B0 = [0, 0]; TK.A = 1; TK.Bt = [0, 0]; TK.rot = 0; TK.n = 0; TK.frames = 0; TK.maps = 0; TK.zl = TK.bl = null; TK.ko = null; TK.po = null; TK.swap = false; TK.blk = []; TK.prov = 0; TK.mf = 0; }
 function tkPyr(g, w, h) {
   const L = [{ d: g, w, h }];
   for (let k = 0; k < 2; k++) {
@@ -53,6 +53,8 @@ function tkLK(P0, P1, x, y, g0x, g0y) {
 function tkDetect(P, pts, max) {
   const a = P[1], w = a.w, h = a.h, d = a.d, cs = 10, cw = Math.ceil(w / cs), ch = Math.ceil(h / cs), occ = new Uint8Array(cw * ch), W1 = w + 1;
   for (const p of pts) { const i = Math.min(cw - 1, p.x / 2 / cs | 0), j = Math.min(ch - 1, p.y / 2 / cs | 0); if (i >= 0 && j >= 0) occ[j * cw + i] = 1; }
+  TK.blk = TK.blk.filter(k => k[2] > TK.frames);            // places where something that was not on the surface was just thrown out: leave them alone for a moment
+  for (const k of TK.blk) { const i = Math.min(cw - 1, k[0] / 2 / cs | 0), j = Math.min(ch - 1, k[1] / 2 / cs | 0); if (i >= 0 && j >= 0) occ[j * cw + i] = 1; }
   const ixx = new Float64Array(W1 * (h + 1)), ixy = new Float64Array(W1 * (h + 1)), iyy = new Float64Array(W1 * (h + 1));
   for (let y = 0; y < h; y++) { let rxx = 0, rxy = 0, ryy = 0;
     for (let x = 0; x < w; x++) { let gx = 0, gy = 0; if (x > 0 && y > 0 && x < w - 1 && y < h - 1) { const q = y * w + x; gx = (d[q + 1] - d[q - 1]) * .5; gy = (d[q + w] - d[q - w]) * .5; }
@@ -67,7 +69,7 @@ function tkDetect(P, pts, max) {
   const thr = Math.max(60, .02 * top), add = [];
   for (let c = 0; c < cw * ch; c++) if (best[c] > thr) add.push(c);
   add.sort((p, q) => best[q] - best[p]);
-  for (const c of add) { if (pts.length >= max) break; pts.push({ x: bx[c] * 2 + 1, y: by[c] * 2 + 1, q: null, n: null, wt: 0, bad: 0, kx: null, ky: null }); }
+  for (const c of add) { if (pts.length >= max) break; pts.push({ x: bx[c] * 2 + 1, y: by[c] * 2 + 1, q: null, n: null, wt: 0, bad: 0, kx: null, ky: null, t: false, z0: 1, b0: null }); }
 }
 // picture directions (right, up) to the phone's own (toward its right edge, toward its top edge) and back, for a picture that arrives
 // turned by a quarter turns
@@ -116,11 +118,15 @@ function tkRay(x, y, o, f, cx, cy) {
    with their places a third of a second ago under seven candidate figures, and the misfit of each is added up. The best one is used.
    On a real phone the tally is kept between visits, so this is learned once. */
 const TKC = [-.18, -.12, -.06, 0, .06, .12, .18];
-function tkCalLoad() { tkCalReset(); try { const d = JSON.parse(localStorage.getItem('drypour.lens1') || 'null'); if (d && d.J && d.J.length === 7 && d.fk > .5 && d.fk < 1) { TK.J = d.J; TK.Jn = d.Jn; CAMK.fk = d.fk; } } catch (e) {} }
-function tkCalSave() { try { localStorage.setItem('drypour.lens1', JSON.stringify({ J: TK.J.map(v => Math.round(v)), Jn: Math.round(TK.Jn), fk: Math.round(CAMK.fk * 1e4) / 1e4 })); } catch (e) {} }
+function tkCalLoad() { tkCalReset(); try { const d = JSON.parse(localStorage.getItem('drypour.lens2') || 'null'); if (d && d.J && d.J.length === 7 && d.fk > .5 && d.fk < 1) { TK.J = d.J; TK.Jn = d.Jn; CAMK.fk = d.fk; } } catch (e) {} }
+function tkCalSave() { try { localStorage.setItem('drypour.lens2', JSON.stringify({ J: TK.J.map(v => Math.round(v)), Jn: Math.round(TK.Jn), fk: Math.round(CAMK.fk * 1e4) / 1e4 })); } catch (e) {} }
 function tkCalReset() { TK.J = [0, 0, 0, 0, 0, 0, 0]; TK.Jn = 0; TK.fk0 = CAMK.fk0; CAMK.fk = CAMK.fk0; TK.ko = null; }
 function tkCal(o, w, h) {
-  const cx = w / 2, cy = h / 2, L = Math.max(w, h), pts = TK.pts.filter(p => p.kx != null && p.w > 0); if (pts.length < 20) return false;
+  // (every candidate is judged on the same patches: those in usable view under all seven. Otherwise a figure that pushes the awkward
+  // far-off patches out of view would look better only because it was marked on fewer of them.)
+  const cx = w / 2, cy = h / 2, L = Math.max(w, h), pts = TK.pts.filter(p => { if (p.kx == null || !(p.w > 0)) return false;
+    for (let k = 0; k < 7; k++) { const f = TK.fk0 * (1 + TKC[k]) * L; if (!tkRay(p.kx, p.ky, TK.ko, f, cx, cy) || !tkRay(p.x, p.y, o, f, cx, cy)) return false; } return true; });
+  if (pts.length < 20) return false;
   const J = []; let used = 0;
   for (let k = 0; k < 7; k++) { const f = TK.fk0 * (1 + TKC[k]) * L, A = []; let sw = 0, ax = 0, ay = 0, bx = 0, by = 0;
     for (const p of pts) { const u = tkRay(p.kx, p.ky, TK.ko, f, cx, cy), v = tkRay(p.x, p.y, o, f, cx, cy); if (!u || !v) continue; const wt = u[2] * v[2]; A.push([u, v, wt]); sw += wt; ax += wt * v[0]; ay += wt * v[1]; bx += wt * u[0]; by += wt * u[1]; }
@@ -137,17 +143,23 @@ function tkCal(o, w, h) {
   const fk = TK.fk0 * (1 + off), was = CAMK.fk; CAMK.fk += (fk - CAMK.fk) * .5;
   return Math.abs(CAMK.fk / was - 1) > .003;
 }
+// let go of the surface: start again from here when it is next seen, carrying on from the last known position
+function tkLose() {
+  TK.Z0 = [TK.Z0[0] * TK.z[0] - TK.Z0[1] * TK.z[1], TK.Z0[1] * TK.z[0] + TK.Z0[0] * TK.z[1]]; TK.B0 = TK.Bt.slice(); TK.z = [1, 0]; TK.b = [0, 0]; TK.map = false; TK.prov = 0; TK.n = 0; TK.ko = null; TK.zl = TK.bl = null;
+  for (const p of TK.pts) { p.q = null; p.bad = 0; p.t = false; }
+}
 // one picture: g = brightness of each pixel, o = the phone's orientation when it was taken. Returns true while the surface is being followed.
 function tkFrame(g, w, h, o) {
   if (TK.swap) { tkReset(); tkCalReset(); }                  // the pictures turned out to arrive another way up: start afresh with that
   const f = TK.f = CAMK.fk * Math.max(w, h), cx = w / 2, cy = h / 2, P = tkPyr(g, w, h); TK.frames++;
+  TK.tn = 1;
   if (TK.prev && TK.prev[0].w === w && TK.prev[0].h === h) {
     // Where should each patch be now? The phone's turning is known exactly from its sensors, and its travel is assumed to carry on as
     // in the last frame. Starting the search there is what keeps hold of the surface through a fast drop or a quick tip of the jug.
     const keep = [], z0 = TK.map ? TK.z : [1, 0], b0 = TK.map ? TK.b : [0, 0], go = TK.map && TK.zl;
     const z1 = go ? [2 * z0[0] - TK.zl[0], 2 * z0[1] - TK.zl[1]] : z0, b1 = go ? [2 * b0[0] - TK.bl[0], 2 * b0[1] - TK.bl[1]] : b0, m1 = z1[0] * z1[0] + z1[1] * z1[1] || 1;
     // how far the phone turned since the last picture: between about half a degree and four is a clean test of which way up pictures arrive
-    const po = TK.po, tn = po ? Math.max(1 - (o.Zc[0] * po.Zc[0] + o.Zc[1] * po.Zc[1] + o.Zc[2] * po.Zc[2]), 1 - (o.Y[0] * po.Y[0] + o.Y[1] * po.Y[1] + o.Y[2] * po.Y[2])) : 0, vote = tn > 5.5e-5 && tn < 2.5e-3; let nvt = 0;
+    const po = TK.po, tn = TK.tn = po ? Math.max(1 - (o.Zc[0] * po.Zc[0] + o.Zc[1] * po.Zc[1] + o.Zc[2] * po.Zc[2]), 1 - (o.Y[0] * po.Y[0] + o.Y[1] * po.Y[1] + o.Y[2] * po.Y[2])) : 0, vote = tn > 5.5e-5 && tn < 2.5e-3; let nvt = 0;
     for (const p of TK.pts) {
       let g0x = 0, g0y = 0; const x0 = p.x, y0 = p.y;
       if (p.n) { const qx = z0[0] * p.n[0] - z0[1] * p.n[1] + b0[0] - b1[0], qy = z0[1] * p.n[0] + z0[0] * p.n[1] + b0[1] - b1[1], e = tkPix(o, (qx * z1[0] + qy * z1[1]) / m1, (qy * z1[0] - qx * z1[1]) / m1, f, cx, cy);
@@ -158,15 +170,26 @@ function tkFrame(g, w, h, o) {
   // each patch as a direction in the world, then as the spot where it meets a level surface one unit below the camera
   let nv = 0;
   for (const p of TK.pts) { const u = tkRay(p.x, p.y, o, f, cx, cy); if (u) { p.n = u; p.wt = u[2]; nv++; } else p.n = null; }
+  // Tipped back to within 35 degrees of upright, the camera is looking across the room rather than down. What little of the surface
+  // is still in view is far off and seen edge-on, which measures badly, so the camera lets go until the phone is tipped over again.
+  if (TK.map && o.Zc[2] < CAMK.up) tkLose();
   if (!TK.map) {
-    if (nv >= 15) { for (const p of TK.pts) p.q = p.n ? p.n.slice() : null; TK.z = [1, 0]; TK.b = [0, 0]; TK.zl = TK.bl = null; TK.map = true; TK.maps++; TK.n = nv; }
+    // The surface is only picked up while the camera looks down at what is under the phone (tipped forward 40 degrees or more).
+    // Held upright it faces a wall or the room, and nothing there may be mistaken for the surface.
+    // Even then only what is close to straight below (within 40 degrees) is believed at once: further out, a wall behind the bench
+    // would be in the picture too, so everything out there starts on probation like any patch that turns up later.
+    let nn = 0; for (const p of TK.pts) if (p.n && p.n[2] > CAMK.near) nn++;
+    // If the phone is still swinging over fast at that moment, this first layout is provisional: a picture matched to an orientation a
+    // hundredth of a second out lays the surface out slightly stretched. It is laid out afresh at the first moment the phone turns
+    // slowly (see below), keeping the position the provisional one had reached.
+    if (nn >= 12 && o.Zc[2] > CAMK.down) { TK.prov = TK.tn < 6e-5 ? 0 : 1; for (const p of TK.pts) { p.q = p.n ? p.n.slice() : null; p.t = !!p.n && p.n[2] > CAMK.near; p.bad = 0; p.z0 = 1; p.b0 = [0, 0]; } TK.mf = TK.frames; TK.z = [1, 0]; TK.b = [0, 0]; TK.zl = TK.bl = null; TK.map = true; TK.maps++; TK.n = nn; }
   } else {
     // start from where the phone was expected to be, and be forgiving at first: after a fast move every patch is some way off
     let z = TK.z, b = TK.b, n = 0, rs = 0, ok = true;
     if (TK.zl) { z = [2 * z[0] - TK.zl[0], 2 * z[1] - TK.zl[1]]; b = [2 * b[0] - TK.bl[0], 2 * b[1] - TK.bl[1]]; }
     for (let it = 0; it < 5; it++) { const cut = it === 0 ? 24 : it === 1 ? 10 : 4;
       let sw = 0, nx = 0, ny = 0, qx = 0, qy = 0; n = 0; rs = 0; const zm = Math.hypot(z[0], z[1]);
-      for (const p of TK.pts) { if (!p.q || !p.n) { p.w = 0; continue; }
+      for (const p of TK.pts) { if (!p.q || !p.n || !p.t) { p.w = 0; continue; }
         const rx = p.q[0] - (z[0] * p.n[0] - z[1] * p.n[1] + b[0]), ry = p.q[1] - (z[1] * p.n[0] + z[0] * p.n[1] + b[1]), r = Math.hypot(rx, ry) * f * p.wt / zm, u = r / cut;   // misfit in pixels
         p.r = r; p.w = u < 1 ? p.wt * (1 - u * u) * (1 - u * u) : 0; if (u < 1) { n++; rs += r * r; }
         sw += p.w; nx += p.w * p.n[0]; ny += p.w * p.n[1]; qx += p.w * p.q[0]; qy += p.w * p.q[1]; }
@@ -177,23 +200,38 @@ function tkFrame(g, w, h, o) {
       z = [re / den, im / den]; b = [qx - (z[0] * nx - z[1] * ny), qy - (z[1] * nx + z[0] * ny)];
     }
     TK.zl = ok ? TK.z : null; TK.bl = ok ? TK.b : null;
-    if (!ok) {                       // lost the surface: start again from here, carrying on from the last known position
-      TK.Z0 = [TK.Z0[0] * TK.z[0] - TK.Z0[1] * TK.z[1], TK.Z0[1] * TK.z[0] + TK.Z0[0] * TK.z[1]]; TK.B0 = TK.Bt.slice(); TK.z = [1, 0]; TK.b = [0, 0]; TK.map = false; TK.n = 0; TK.ko = null;
-      for (const p of TK.pts) { p.q = null; p.bad = 0; }
-    } else {
+    if (!ok) tkLose();
+    else {
       TK.z = z; TK.b = b; TK.n = n; TK.rms = Math.sqrt(rs / n);
-      const keep = [];
-      for (const p of TK.pts) { if (p.n && !p.q) p.q = [z[0] * p.n[0] - z[1] * p.n[1] + b[0], z[1] * p.n[0] + z[0] * p.n[1] + b[1]];
-        else if (p.q && p.n) { p.bad = p.r > 4 ? p.bad + 1 : 0; if (p.bad >= 3) continue; }
+      // A patch that comes into view later is not believed straight away. It is placed on the surface where it would be if it were
+      // part of it, and watched. Once the phone has moved a little (a twentieth of its height) a patch that really is on the surface
+      // is still where it was placed; something standing up off it, or a wall behind it, has slid away and is dropped.
+      // (For the first half second after the surface is picked up everything in view is taken on trust, as the first patches were:
+      // the phone is still being tipped over, and most of the surface has only just come into view.)
+      const zm = Math.hypot(z[0], z[1]);
+      if (TK.prov && (TK.tn < 6e-5 || ++TK.prov > 20)) {     // the provisional layout is replaced: every patch goes back on the surface where it is seen now
+        for (const p of TK.pts) if (p.q) { p.q = p.n ? [z[0] * p.n[0] - z[1] * p.n[1] + b[0], z[1] * p.n[0] + z[0] * p.n[1] + b[1]] : null; p.z0 = zm; p.b0 = [b[0], b[1]]; }
+        TK.prov = 0; TK.mf = TK.frames; TK.ko = null; }
+      const keep = [], found = TK.frames - TK.mf < 15;
+      for (const p of TK.pts) {
+        if (p.n && !p.q) { p.q = [z[0] * p.n[0] - z[1] * p.n[1] + b[0], z[1] * p.n[0] + z[0] * p.n[1] + b[1]]; p.t = found && p.n[2] > CAMK.near; p.bad = 0; p.z0 = zm; p.b0 = [b[0], b[1]]; }
+        else if (p.q && p.n && !p.t) {
+          const r = Math.hypot(p.q[0] - (z[0] * p.n[0] - z[1] * p.n[1] + b[0]), p.q[1] - (z[1] * p.n[0] + z[0] * p.n[1] + b[1])) * f * p.wt / zm; p.r = r;
+          if (r > 4) { TK.blk.push([p.x, p.y, TK.frames + 20]); continue; }
+          if (r < 2 && (Math.hypot(b[0] - p.b0[0], b[1] - p.b0[1]) > .05 * zm || Math.abs(zm / p.z0 - 1) > .05)) { p.t = true; p.bad = 0; } }
+        else if (p.q && p.n) { p.bad = p.r > 4 ? p.bad + 1 : 0; if (p.bad >= 3) { TK.blk.push([p.x, p.y, TK.frames + 20]); continue; } }
         keep.push(p); }
       TK.pts = keep;
       // lens check: compare with a frame from a moment ago once the phone has turned, dropped or travelled enough to tell lenses apart
-      if (!TK.ko || TK.frames - TK.kn > 45) tkKey(o);
+      // (only between two moments when the phone is turning slowly: while it turns fast, a picture matched to an orientation a
+      // hundredth of a second out would be blamed on the lens)
+      if (TK.prov || TK.tn > 1.5e-4) { if (TK.ko && TK.frames - TK.kn > 45) TK.ko = null; }
+      else if (!TK.ko || TK.frames - TK.kn > 45) tkKey(o);
       else if (TK.frames - TK.kn >= 8) {
         const dot = o.Zc[0] * TK.ko.Zc[0] + o.Zc[1] * TK.ko.Zc[1] + o.Zc[2] * TK.ko.Zc[2], zr = Math.hypot(z[0], z[1]) / Math.hypot(TK.kz[0], TK.kz[1]);
         if (dot < .9976 || Math.abs(zr - 1) > .08 || Math.hypot(b[0] - TK.kb[0], b[1] - TK.kb[1]) > .1 * Math.hypot(z[0], z[1])) {
           if (tkCal(o, w, h)) { const f2 = CAMK.fk * Math.max(w, h); TK.f = f2;       // the lens figure moved: put every patch back on the surface with the new one
-            for (const p of TK.pts) { const u = tkRay(p.x, p.y, o, f2, cx, cy); p.n = u; p.wt = u ? u[2] : 0; if (p.q) p.q = u ? [z[0] * u[0] - z[1] * u[1] + b[0], z[1] * u[0] + z[0] * u[1] + b[1]] : null; } }
+            for (const p of TK.pts) { const u = tkRay(p.x, p.y, o, f2, cx, cy); p.n = u; p.wt = u ? u[2] : 0; if (p.q) p.q = u ? [z[0] * u[0] - z[1] * u[1] + b[0], z[1] * u[0] + z[0] * u[1] + b[1]] : null; p.z0 = zm; p.b0 = [b[0], b[1]]; } }
           tkKey(o); }
       }
     }
