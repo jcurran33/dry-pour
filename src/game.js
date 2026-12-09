@@ -60,6 +60,7 @@ function floatCeiling(Q) {
 
 function advance(dt) {
   if (replay) replay.step(dt);
+  if (state === 'test') testStep(dt);
   if (state === 'pouring' || state === 'ready') readInput(dt);
   surfUpdate();
   const pouring = state === 'pouring';
@@ -76,7 +77,7 @@ function advance(dt) {
   clock += dt;
   // upright, the back camera faces the wall and has nothing to follow; that is normal. It only counts as lost once the phone has been
   // tipped over the bench for a while and the camera still has not picked the surface up.
-  camWait = state === 'pouring' && mode === 'tilt' && cam.on && !camLive() && tilt >= 40 ? camWait + dt : 0;
+  camWait = (state === 'pouring' || state === 'test') && mode === 'tilt' && cam.on && !camLive() && tilt >= 40 ? camWait + dt : 0;
   if (state === 'ready') { uprightT = tilt < 28 && mo.gyro < 90 ? uprightT + dt : 0; if (uprightT > .6) beginPour(); }
   else if (state === 'pouring') {
     restT = ST.Q > 0 ? 0 : restT + dt;

@@ -1,7 +1,29 @@
 # Proof: tracking the phone with its back camera, and Claude pouring through it
 
 Everything here was produced by `tools/` against the `index.html` in this repository. Rerun it with `tools/proof.sh`,
-`node tools/lower.js` and `node tools/phys.js proof/pours/heart.json` (Node, Playwright; Pillow for the contact sheet).
+`node tools/lower.js`, `node tools/movetest.js` and `node tools/phys.js proof/pours/heart.json` (Node, Playwright; Pillow
+for the contact sheet).
+
+## Test it yourself on the phone
+
+None of what follows has been run with a real camera. The app now has a test you can run in your hand that shows what it
+picks up and gives numbers to send back.
+
+1. Open https://jcurran33.github.io/dry-pour/ on the phone (the address itself, so the copy button works).
+2. Open **Sensors** and tap **Run movement test**. Allow motion and camera when the phone asks. Lay a ruler or tape
+   measure on the bench if you have one.
+3. Tip the phone forward as if pouring (55° to 70°) and hold it still over the bench. The readings go to zero.
+4. It asks for seven things, one at a time: 10 cm right, back, 10 cm away from you, back, 10 cm down, back, then a
+   side-to-side wiggle of about 1 cm for five seconds. Hold still after each move. The screen flashes and beeps when the
+   reading is taken; if it does not, tap the picture to move on.
+5. The screen shows, live, how far the app thinks the phone is from where it started (right, away, up), on a 5 cm grid with
+   a ring where it should end up. At the end it lists what it read for each move.
+6. Tap **Copy test results** and paste them into the chat. They are numbers only, no pictures: five lines a second of what
+   the camera alone said, what the motion sensors alone said, what the app settled on, how many points the camera was
+   following, the bench distance and lens it learned, and the phone's picture size and rate.
+
+"In range" means a 10 cm move read as 7 to 13.5 cm and no more than 3.5 cm off its line, back at the start within 2.5 cm,
+and three or more swings of 0.4 to 2.5 cm in the wiggle. `movement-test.png` shows the screens.
 
 ## What changed in this version
 
@@ -54,6 +76,17 @@ Everything here was produced by `tools/` against the `index.html` in this reposi
     - A mistake made earlier in this work is fixed: after the camera lost the bench mid-pour and found it again, the height
       could be counted twice.
 
+11. **Movement test** (above): Sensors, "Run movement test". The screen is kept awake while the app is in use.
+12. **The bench distance was learned badly from slow or small movements, and that is fixed.** The camera measures movement
+    as a fraction of the phone's height above the bench; the motion sensors turn that into centimetres. The old method
+    picked which moments to learn from partly by how strongly the sensors were reading, and sensor noise counts as a strong
+    reading. When the hand moved slowly the choice favoured moments where noise made the movement look bigger, so the
+    bench looked further away than it was and every distance came out long. In the simulated movement test a 10 cm move
+    made over 3 seconds read 13.9, 19.5 and 19.5 cm, and a 5 cm move read 8.4, 8.8 and 7.2. Now the moments are chosen by
+    what the camera sees alone (the camera's reading is the clean one), the fit is a plain straight-line fit of sensor
+    against camera, and the app also works out how late the camera's pictures are instead of assuming 0.07 s for the
+    fit. The same two tests now read 8.7, 10.8, 10.1 and 6.1, 6.1, 5.7.
+
 The picture never leaves the phone and is never kept. Each frame is shrunk to 240 pixels, measured and thrown away.
 
 ## What has and has not been tested
@@ -67,31 +100,56 @@ The picture never leaves the phone and is never kept. Each frame is shrunk to 24
 - **Not tested: a real camera on a real phone.** Running a camera test in this environment was blocked, so the real camera
   path (permission, which lens the iPhone hands over, real light, a real bench) has its first test in your hand. The Sensors
   panel shows what it is doing: points followed, the bench distance it has learned, the lens figure and the camera's name.
+- The movement test was run with the simulated phone doing the moves (`movement-test.txt`), and once through its real
+  buttons in a browser with hand-made sensor readings and no camera: start, tip, zero, seven steps, result sheet, copy,
+  Done. It has not been run on a phone.
 - The start flow and its wording were tested in a browser with hand-made orientation readings and the camera flag set by
   hand (no camera): tipped at the start it asks for upright; upright it starts; tipped to 62° with no lock it pours and,
   after a second and a half, says the bench is not being followed.
 
-## Movement test (`lowering.txt`)
+## The app's own movement test, run by the simulated phone (`movement-test.txt`)
+
+The simulated hand does what the test asks, on a fixed timetable, and the lines are what the result sheet showed.
+
+| Run | 10 cm right | 10 cm away | 10 cm down | Back at start, out by | Wiggle of ±1 cm | In range |
+| --- | --- | --- | --- | --- | --- | --- |
+| As asked, moves take 1 s | 11.1 | 11.0 | 10.4 | 0.4, 1.2, 1.1 | 9 swings of ±0.9 | 7 of 7 |
+| Moves take 3 s | 8.7 | 10.8 | 10.1 | 0.4, 0.5, 0.7 | 8 swings of ±0.9 | 7 of 7 |
+| Noise seed 2 | 9.8 | 10.4 | 9.5 | 0.6, 0.6, 0.3 | 9 swings of ±0.9 | 7 of 7 |
+| Noise seed 3 | 9.9 | 9.1 | 9.5 | 0.5, 0.5, 0.8 | 9 swings of ±0.9 | 7 of 7 |
+| Bench 35 cm below instead of 22 | 10.6 | 10.6 | 10.1 | 0.3, 1.4, 1.2 | 9 swings of ±0.9 | 7 of 7 |
+| Wall 40 cm ahead | 11.1 | 11.0 | 10.4 | 0.3, 1.1, 1.0 | 9 swings of ±0.9 | 7 of 7 |
+| Hand moves only 5 cm (the test should object) | 6.1 | 6.1 | 5.7 | 0.3, 1.1, 1.0 | 9 swings of ±0.9 | 4 of 7, the three moves marked wrong |
+| Camera off, motion sensors alone | 7.1 | not seen | see note | | not seen | 3 of 7 |
+
+So in simulation a 10 cm move reads between 8.7 and 11.1 cm, and a 5 cm move reads about 6. That is a measuring error of
+up to about 15 to 20%, mostly from the learned bench distance (19.3 to 20.3 cm when the true one is 22; 33.4 for 35).
+
+Note on the camera-off run: with no camera the push away is not seen at all, so that step waits out its 12-second limit
+and the steps after it no longer line up with the simulated hand's timetable. What that run does show is that motion
+sensors alone read a 10 cm sideways move as 7.1 cm and do not see a move away from you or a 1 cm wiggle.
+
+## Single moves (`lowering.txt`)
 
 The simulated hand tips the phone to pour, then makes one move and holds. Four noise seeds per row. The app's help with
 forward/back and the steady-hand allowance are switched off for this test, so what is read is what was measured.
 
 | The hand moves | Motion sensors alone read | Camera and sensors read |
 | --- | --- | --- |
-| Down 10 cm in 0.5 s (a snap) | 9.4 to 10.6 cm | 10.7 to 11.2 cm |
-| Down 10 cm in 1.5 s | 5.9 to 10.3 cm | 10.1 to 11.0 cm |
-| Down 10 cm in 3 s | 0.1 cm | 11.6 to 12.1 cm |
+| Down 10 cm in 0.5 s (a snap) | 9.4 to 10.6 cm | 11.2 to 12.5 cm as the hand stops, 9.9 to 10.7 a second and a half later |
+| Down 10 cm in 1.5 s | 5.9 to 10.3 cm | 10.0 to 10.9 cm |
+| Down 10 cm in 3 s | 0.1 cm | 10.2 to 11.1 cm |
 | Down 10 cm in 6 s | 0.1 to 0.2 cm | 11.5 to 12.1 cm |
-| Right 4 cm in 0.5 s | 2.3 to 2.8 cm | 4.2 to 4.4 cm on three seeds, 6.1 on one |
+| Right 4 cm in 0.5 s | 2.3 to 2.8 cm | 4.1 to 4.3 cm |
 | Right 4 cm in 3 s | 2.7 to 3.2 cm | 4.8 to 5.3 cm |
 | Away 4 cm in 0.5 s | 0.0 to 0.1 cm | 4.7 to 5.8 cm |
 | Away 4 cm in 3 s | 0.1 cm | 4.7 to 5.1 cm |
 
 With sensors alone, anything slower than a snap downwards is not seen, and forward/back is not seen at all. With the camera
-every move is seen at every speed. The camera readings run 5 to 20% long here because this test contains no brisk movement
+every move is seen at every speed. The camera readings run up to 25% long here because this test contains no brisk movement
 before the move, so the app is still assuming a 25 cm bench distance when the true one is 22 cm, and the lens has not been
-learned yet. In a full pour, where the hand circles first, the learned distance settles at 20.5 to 21.7 cm (true 22),
-32 to 35 (true 35) and 75 to 93 (true 95). With a wall 25 cm ahead and a leaning start it settles at 31 to 32 (true 30).
+learned yet. In a full pour, where the hand circles first, the learned distance settles at 20.5 to 21.3 cm (true 22) and
+30.7 to 32.8 (true 35). Over a floor 95 cm below it does not settle (25 to 74).
 
 ## How Claude holds the phone
 
@@ -108,35 +166,37 @@ and cut through. `proof/pours/heart.json` and `rosetta.json` are the pours behin
 | Test | Heart | Rosetta |
 | --- | --- | --- |
 | As shown by the Watch button | 93 | 97 |
-| Same pour repeated | 93, pixel-identical (`2f3798ae`) | 97, pixel-identical (`2df1d3a1`) |
+| Same pour repeated | 93, pixel-identical (`1b0f0118`) | 97, pixel-identical (`e2c9112`) |
 | Through the app's own Watch button (`claude-*.mp4`) | 93, same fingerprint | 97, same fingerprint |
-| Eight different noise seeds | 81, 74, 81, 67, 89, 93, 71, 93 (mean 81) | 97, 96, 99, 96, 97, 98, 96, 97 |
-| **Leaning start facing a wall 25 cm ahead, bench 30 cm below** | 96 | 94 |
-| **Upright start, moved about, wall 40 cm ahead** | 87 | 97 |
-| **Upright still start, wall 40 cm ahead, bench edge 12 cm behind, things standing on the bench** | 87 | 97 |
-| iPhone sign convention for acceleration | 95 | 97 |
-| Second pour, lens already learned | 94 | 96 |
-| Lens 10% wider than the app's first guess | 83 | 96 |
-| Lens 12% narrower | 93 | 97 |
-| Bench 35 cm below instead of 22 | 91 | 97 |
-| Floor 95 cm below | 35 | 91 |
-| Nearly plain surface (camera locked 36% / 61% of the time) | 52 | 95 |
-| Twice the motion blur | 95 | 96 |
-| Camera loses 30% of frames | 80 | 97 |
-| Camera at 15 frames a second | 92 | 97 |
+| Eight different noise seeds | 78, 76, 78, 60, 90, 93, 75, 94 (mean 81) | 97, 96, 96, 98, 97, 98, 96, 96 |
+| **Leaning start facing a wall 25 cm ahead, bench 30 cm below** | 94 | 97 |
+| **Upright start, moved about, wall 40 cm ahead** | 89 | 97 |
+| **Upright still start, wall 40 cm ahead, bench edge 12 cm behind, things standing on the bench** | 87 | 98 |
+| iPhone sign convention for acceleration | 91 | 97 |
+| Second pour, lens already learned | 93 | 97 |
+| Lens 10% wider than the app's first guess | 95 | 98 |
+| Lens 12% narrower | 91 | 97 |
+| Bench 35 cm below instead of 22 | 84 | 98 |
+| Floor 95 cm below | 23 | 93 |
+| Nearly plain surface (camera locked 39% / 47% of the time) | 49 | 96 |
+| Twice the motion blur | 94 | 97 |
+| Camera loses 30% of frames | 81 | 96 |
+| Camera at 15 frames a second | 92 | 98 |
 | Pictures delivered turned 90° (the app has to work that out) | 94 | 97 |
-| Pictures delivered turned 270° | 93 | 97 |
-| The phone's own shadow in view | 91 | 97 |
-| Camera pictures 0.2 s late instead of the assumed 0.07 s | 63 | 96 |
-| Everything twice as shaky and noisy (two seeds) | 46, 47 | 87, 91 |
+| Pictures delivered turned 270° | 94 | 97 |
+| The phone's own shadow in view | 93 | 97 |
+| Camera pictures 0.2 s late instead of the assumed 0.07 s | 52 | 95 |
+| Everything twice as shaky and noisy (two seeds) | 48, 46 | 91, 93 |
 | Same movements, camera off | 95 | 95 |
 
 The Watch button plays the heart with noise seed 6, one of the two best of the eight. The others are in the table and the
-picture. The heart scores a few points lower than in the last version on some rows (96 to 93 as shown). The hand movements
-are the same list as before and were tuned against the old tracker.
+picture. The hand movements are the same lists as before; only the app changed. Against the version before the bench-distance
+fix the headline scores are the same (93 and 97) and single rows moved by a few points either way. Three heart rows got
+clearly worse: bench 35 cm below (91 to 84), floor (35 to 23) and pictures 0.2 s late (63 to 52). One got clearly better:
+lens 10% wider (83 to 95).
 
-In the three wall rows the spout stayed within 0.16 to 0.28 cm RMS of the hand sideways, 0.10 to 0.47 cm forward and back
-and 0.23 to 0.67 cm in height, with the camera following the bench for 96 to 97% of the time the jug was tipped. The same
+In the three wall rows the spout stayed within 0.17 to 0.27 cm RMS of the hand sideways, 0.13 to 0.41 cm forward and back
+and 0.14 to 0.46 cm in height, with the camera following the bench for 96 to 98% of the time the jug was tipped. The same
 leaning start against the last version's tracker: sideways error 0.72 cm, bench distance learned as 15 cm instead of 30.
 
 Controls, same movements with one thing changed:
@@ -145,10 +205,10 @@ Controls, same movements with one thing changed:
 | --- | --- |
 | Jug never lowered | 0: every drop dives under, no foam on the surface at all |
 | Jug never tipped past 40° | no milk leaves the jug |
-| Heart with no lift-and-cut at the end | 63: lobes form, the point does not |
+| Heart with no lift-and-cut at the end | 62: lobes form, the point does not |
 | Rosetta with no wiggle | 57: no layers |
 | Paused 7 s with the cup 59% full by tipping back to 30°, then carried on | the pour did not end; the camera let go and picked the bench up again; forward/back was 1.4 cm RMS out afterwards; finished heart 81 |
-| Paused 7 s by standing the phone fully upright, then carried on | the pour did not end; the camera let go and picked the bench up again; forward/back was 2.4 cm RMS out afterwards; finished heart 82 (it was 35 in the last version) |
+| Paused 7 s by standing the phone fully upright, then carried on | the pour did not end; the camera let go and picked the bench up again; forward/back was 2.4 cm RMS out afterwards; finished heart 80 |
 
 The "fingerprint" is a hash of every pixel of the foam picture at the moment it is scored.
 
@@ -166,28 +226,27 @@ What these numbers say plainly:
 ## How well the app tracked the simulated hand (camera on, both pours, eight seeds)
 
 - Tilt: 0.2° to 0.4° RMS.
-- Sideways: 0.13 to 0.34 cm RMS.
-- Forward and back: 0.15 to 0.49 cm RMS.
-- Height: 0.13 to 0.50 cm RMS.
-- The camera was following the bench for 94 to 96% of the time the jug was tipped.
+- Sideways: 0.11 to 0.30 cm RMS.
+- Forward and back: 0.11 to 0.46 cm RMS.
+- Height: 0.14 to 0.41 cm RMS.
+- The camera was following the bench for 94 to 97% of the time the jug was tipped.
 
 Where the spout is counts from the moment milk starts, and only while the jug is tipped 40° or more. Upright, no milk
-flows and the camera is not looking at the bench. The last version's figures (sideways 0.14 to 0.38 with one run at 1.0,
-forward and back 0.24 to 0.73, height 0.45 to 1.01) counted the un-tipping at the end as well, so part of the difference
-is the way of counting and the two sets are not directly comparable.
+flows and the camera is not looking at the bench.
 
 ## Known limits
 
 - The real camera path is untested on a device (see above).
 - It needs something to look at: a bench with grain, marks, a tea towel, a newspaper. A plain white or glossy bench gives it
   little to follow. When it cannot follow, the chip on screen says so and the app carries on with motion sensors.
-- Pour over a bench, not the floor.
+- Pour over a bench, not the floor. Over a floor the app does not learn the distance and the heart fails (23).
 - While the phone is tipped back to within 35° of upright the camera is not used. Across a pause the motion sensors
   carry the position, and the spout can be 1 to 3 cm out forward or back when you tip over again.
 - The pour still starts with the phone upright: a full jug held tipped would already be pouring.
 - The app assumes the camera's pictures are 0.07 s old. If a phone's are much older (0.2 s), tracking still holds but the
-  heart suffers (63).
-- The first brisk movement sets the scale. Before it, distances can be 15% out.
+  heart suffers (52).
+- Distances are good to about 15 to 20% in simulation, not better: a 10 cm move reads 8.7 to 11.1 cm. Before the first
+  brisk movement they can be 25% long.
 - On the first pour on a new phone the lens is still being learned, and tipping further can creep the jug by a few millimetres.
 - The bench must stay still under the phone. Something moving that fills most of the picture will be read as the phone moving.
 - Lock the screen rotation.
@@ -202,7 +261,8 @@ This checks that the code computes what the model says. It does not check the mo
 
 ## Files
 
-- `lowering.txt`: the movement test, four seeds per row.
+- `movement-test.txt`, `movement-test.png`: the app's own movement test run by the simulated phone, and its screens.
+- `lowering.txt`: single moves, four seeds per row.
 - `claude-heart.mp4`, `claude-rosetta.mp4`: screen recordings of the two pours, real speed.
 - `claude-final-cups.png`, `heart-stages.png`, `rosetta-stages.png`: stills.
 - `all-pours.png`: the final cup from every run in the tables above.

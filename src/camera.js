@@ -5,12 +5,14 @@
    the phone moves briskly in any direction (circling, a wiggle, the drop to the surface): the motion sensors feel that in real
    units, the camera sees the same move as a fraction.
    The picture never leaves the phone and is never kept: each frame is shrunk, measured and thrown away. */
-const CAMK = { fk: .72, fk0: .72, lat: .07, off: [2.2, -1.5], h0: 25, dn: 1500, gv: 2.5, gc: .7, down: .64, up: .574, near: .59 };     // dn: how noisy the sensors' side of the height comparison is against the camera's (see sclSight); focal length as a share of the frame's long side (first guess: an iPhone's main camera; refined in track.js); assumed capture delay, s; camera's place from the middle of the top edge, cm (right, up the phone); first guess at the height above the bench, cm
+const CAMK = { fk: .72, fk0: .72, lat: .07, off: [2.2, -1.5], h0: 25, gx: .08, down: .64, up: .574, near: .59 };     // gx: how fast the camera must see the phone move, in heights per second, for the moment to count towards the height (see sclSight); focal length as a share of the frame's long side (first guess: an iPhone's main camera; refined in track.js); assumed capture delay, s; camera's place from the middle of the top edge, cm (right, up the phone); first guess at the height above the bench, cm
 const tNow = () => replay ? replay.t : performance.now() / 1000, camAge = () => tNow() - cam.seen;
-const scl = { v: [0, 0, 0], gl: [0, 0, 0], hp: [0, 0, 0], dg: [0, 0, 0], ys: [0, 0, 0], yl: [0, 0, 0], hist: [], on: false, xl: [0, 0, 1], xh: [0, 0, 0], dx: [0, 0, 0], dxl: [0, 0, 0], t: 0, maps: 0, Sxx: 0, Syy: 0, Sxy: 0 };
+const scl = { v: [0, 0, 0], gl: [0, 0, 0], hp: [0, 0, 0], dg: [0, 0, 0], ys: [0, 0, 0], yl: [0, 0, 0], hist: [], on: false, xl: [0, 0, 1], xh: [0, 0, 0], dx: [0, 0, 0], dxl: [0, 0, 0], t: 0, maps: 0, Sxx: 0, Sxy: [], lag: 5 };
+// how late the camera's pictures might really be against the time the app assumes, in seconds: each is tried (see sclSight)
+const SLAG = [-.15, -.12, -.09, -.06, -.03, 0, .03, .06];
 function sclReset() {
-  for (const k of ['v', 'dg', 'ys', 'yl', 'xh', 'dx', 'dxl']) scl[k] = [0, 0, 0]; scl.hist = []; scl.on = false; scl.t = 0; scl.maps = -1; scl.w = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  const s0 = 4; scl.Syy = s0; scl.Sxx = s0 / (CAMK.h0 * CAMK.h0); scl.Sxy = s0 / CAMK.h0; cam.H = CAMK.h0;
+  for (const k of ['v', 'dg', 'ys', 'yl', 'xh', 'dx', 'dxl']) scl[k] = [0, 0, 0]; scl.hist = []; scl.on = false; scl.t = 0; scl.maps = -1; scl.w = [0, 0, 0];
+  const s0 = .0064; scl.Sxx = s0; scl.Sxy = SLAG.map(() => s0 * CAMK.h0); scl.lag = 5; cam.H = CAMK.h0;       // to begin with: 25 cm, held about as firmly as a third of a second of movement would
 }
 // called with every motion-sensor reading (a = acceleration east, north, up, m/s^2): the camera's speed in each direction as the
 // motion sensors feel it (cm/s), with slow drift removed. Only brisk movement survives, which is the part these sensors get right.
@@ -28,23 +30,27 @@ function sclMotion(a, o, dt) {
 // called with every camera sighting: the same speeds as the camera sees them (in heights per second); the ratio of the two is the height in cm
 function sclSight(X, tcap) {
   const T1 = .5, T2 = 1.5, dt = tcap - scl.t; scl.t = tcap;
-  if (scl.maps !== TK.maps || !(dt > .005 && dt < .25)) { scl.maps = TK.maps; scl.xl = X.slice(); scl.xh = [0, 0, 0]; scl.dx = [0, 0, 0]; scl.dxl = [0, 0, 0]; scl.w = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; scl.skip = 6; return; }
-  let y = null; for (let i = scl.hist.length - 1; i >= 0; i--) if (scl.hist[i].t <= tcap) { y = scl.hist[i].y; break; }
-  const k = Math.exp(-dt / 40);
+  if (scl.maps !== TK.maps || !(dt > .005 && dt < .25)) { scl.maps = TK.maps; scl.xl = X.slice(); scl.xh = [0, 0, 0]; scl.dx = [0, 0, 0]; scl.dxl = [0, 0, 0]; scl.w = [0, 0, 0]; scl.skip = 6; return; }
+  // the sensors' speeds at the moment the picture was taken, and at a few moments either side in case the pictures are older or newer
+  // than assumed
+  const ys = SLAG.map(L => { for (let i = scl.hist.length - 1; i >= 0; i--) if (scl.hist[i].t <= tcap + L) return scl.hist[i].y; return null; }), have = !ys.some(v => !v);
+  const k = Math.exp(-dt / 40), kw = Math.exp(-dt / .5);
   for (let i = 0; i < 3; i++) {
     scl.xl[i] += (X[i] - scl.xl[i]) * dt / T1; const hp = X[i] - scl.xl[i]; scl.dx[i] += ((hp - scl.xh[i]) / dt - scl.dx[i]) * Math.min(1, dt / .04); scl.xh[i] = hp;
     scl.dxl[i] += (scl.dx[i] - scl.dxl[i]) * dt / T2; const x = scl.dx[i] - scl.dxl[i];
-    if (!y || scl.skip) continue;
-    // A moment only counts if, over the last half second, the two measurements moved together (and moved at all). Held still, each
-    // side is mostly its own noise, and noise taken for movement would pull the height towards a wrong answer.
-    const W = scl.w[i], kw = Math.exp(-dt / .5); W[0] = W[0] * kw + x * x * dt; W[1] = W[1] * kw + y[i] * y[i] * dt; W[2] = W[2] * kw + x * y[i] * dt;
-    if (W[1] > CAMK.gv * CAMK.gv * .5 && W[2] > CAMK.gc * Math.sqrt(W[0] * W[1])) { scl.Sxx = scl.Sxx * k + x * x * dt; scl.Syy = scl.Syy * k + y[i] * y[i] * dt; scl.Sxy = scl.Sxy * k + x * y[i] * dt; }
+    if (!have || scl.skip) continue;
+    // A moment counts when the CAMERA saw clear movement over the last half second (a twelfth of the height per second or more).
+    // The choice is made on the camera's side alone because that is the clean measurement. Choosing moments by what the sensors
+    // felt, or by how well the two agreed, picks out the moments when the sensors' noise happened to point the same way as the
+    // movement, and that made slow or small movements read up to twice their size.
+    scl.w[i] = scl.w[i] * kw + x * x * dt;
+    if (scl.w[i] > CAMK.gx * CAMK.gx * .5) { scl.Sxx = scl.Sxx * k + x * x * dt; for (let j = 0; j < SLAG.length; j++) scl.Sxy[j] = scl.Sxy[j] * k + x * ys[j][i] * dt; }
   }
   if (scl.skip) scl.skip--;
-  // Both sides are noisy (the sensors wander, the picture jitters), so the ratio is taken the way that allows for both: a fit that
-  // weighs the two by how noisy each is. Over a far surface the camera's side is the shaky one; over a near one the sensors' is.
-  if (scl.Sxy > .3 * Math.sqrt(scl.Sxx * scl.Syy)) { const D = CAMK.dn, u = scl.Syy - D * scl.Sxx;
-    cam.H += (clamp((u + Math.sqrt(u * u + 4 * D * scl.Sxy * scl.Sxy)) / (2 * scl.Sxy), 8, 250) - cam.H) * Math.min(1, dt / .25); }
+  // The height is how much sensor speed goes with each unit of camera speed. The sensors' side is the noisy one, and noise there
+  // averages out of this ratio. It is worked out for each possible lateness of the pictures and the best match is used.
+  let m = 5; for (let j = 0; j < SLAG.length; j++) if (scl.Sxy[j] > scl.Sxy[m] * 1.02) m = j; scl.lag = m;
+  if (scl.Sxy[m] > 0) cam.H += (clamp(scl.Sxy[m] / scl.Sxx, 8, 250) - cam.H) * Math.min(1, dt / .25);
 }
 // One picture from the back camera: g = its brightness, w x h pixels, taken at time tcap.
 function camSight(g, w, h, tcap) {

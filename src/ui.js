@@ -50,12 +50,13 @@ function coach(html) { const el = $('#coach'); if (el.dataset.t !== html) { el.d
 function setTag(t) { const el = $('#tag'); el.hidden = !t; el.textContent = t || ''; }
 function refreshUI() {
   document.body.classList.toggle('phone', mode === 'tilt' || !!replay);
-  document.body.classList.toggle('view', viewOnly);
+  document.body.classList.toggle('view', viewOnly); document.body.classList.toggle('test', state === 'test');
   $('#watch').hidden = !(state === 'idle') || pattern === 'free';
-  if (replay) { go.disabled = false; go.textContent = 'Stop'; coach('Claude is pouring this one by moving a simulated phone. The jug you see is only what the app worked out from that phone\'s ' + (cam.sim ? 'back camera and motion sensors.' : 'motion sensors.')); }
+  if (state === 'test') { go.disabled = false; go.textContent = 'Stop test'; }
+  else if (replay) { go.disabled = false; go.textContent = 'Stop'; coach('Claude is pouring this one by moving a simulated phone. The jug you see is only what the app worked out from that phone\'s ' + (cam.sim ? 'back camera and motion sensors.' : 'motion sensors.')); }
   else if (state === 'idle') {
     go.disabled = false; go.textContent = 'Start pour';
-    coach(mode === 'tilt' ? (cfg.cam ? 'Your phone is the jug and its top edge is the spout. Stand at a bench or table and pour over it. Tipped forward, the back camera looks down at the bench and measures how the phone moves, so lower it, bring it forward and back, and move it side to side just as you would a jug. <em>Start with the phone upright. Whatever the camera faces then (a wall, the room) is ignored; it starts measuring from the bench once you tip forward. Pour over something with detail on it, not a bare white top. Lock screen rotation. The picture never leaves your phone.</em>'
+    coach(mode === 'tilt' ? (cfg.cam ? 'Your phone is the jug and its top edge is the spout. Stand at a bench or table and pour over it. Tipped forward, the back camera looks down at the bench and measures how the phone moves, so lower it, bring it forward and back, and move it side to side just as you would a jug. <em>Start with the phone upright. Whatever the camera faces then (a wall, the room) is ignored; it starts measuring from the bench once you tip forward. Pour over something with detail on it, not a bare white top. Lock screen rotation. The picture never leaves your phone. To check the tracking on its own, open Sensors and run the movement test.</em>'
         : 'Your phone is the jug and its top edge is the spout. Stand, hold it upright, tip the top forward to pour. Lower it in one clear move to bring the jug down; swing the top left and right to aim; wiggle for layers. <em>Lock screen rotation.</em>')
       : 'Drag on the cup to aim. Left slider tips the jug, right slider sets its height. High and thin dives under; low and full floats foam. <em>Keys: arrows tilt, W and S height.</em>');
   } else if (state === 'ready') { go.disabled = false; go.textContent = 'Cancel'; if (replay || mode !== 'tilt') coach('Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.'); }
@@ -68,19 +69,19 @@ document.querySelectorAll('#patterns button').forEach(b => b.addEventListener('c
   $('#sheet').hidden = true; stopAll(); refreshUI();
 }));
 document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
-function stopAll() { if (replay) { replay = null; mode = modeBefore; } if (cam.sim) { cam.sim = cam.on = cam.ok = false; } state = 'idle'; viewOnly = false; setTag(''); newCup(); }
+function stopAll() { $('#testSheet').hidden = true; if (wake) { try { wake.release(); } catch (e) {} } if (replay) { replay = null; mode = modeBefore; } if (cam.sim) { cam.sim = cam.on = cam.ok = false; } state = 'idle'; viewOnly = false; setTag(''); newCup(); }
 function setMode(m) {
   stopAll(); mode = m; if (m !== 'tilt' && cam.on) stopCamera(); document.querySelectorAll('#modes button').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === m));
   refreshUI();
 }
 go.addEventListener('click', async () => {
-  if (replay) { stopAll(); return refreshUI(); }
+  if (replay || state === 'test') { stopAll(); return refreshUI(); }
   if (state === 'pouring') return finish();
   if (state === 'ready') { stopAll(); return refreshUI(); }
   if (state !== 'idle') return;
   $('#sheet').hidden = true; viewOnly = false; setTag('');
   if (mode === 'tilt') {
-    go.disabled = true;
+    go.disabled = true; keepAwake();
     const ok = await startMotion();
     if (!ok) { setMode('touch'); coach('The motion sensors are not available here, so the phone cannot act as the jug. Touch controls still work. <em>On a phone, open the page at its own https address and allow motion access.</em>'); return; }
     if (cfg.cam && !cam.on) {      // the camera is what measures where the phone is; if it cannot start, the motion sensors carry on alone
@@ -126,7 +127,7 @@ $('#copyLog').addEventListener('click', async () => {
   catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
 });
 $('#copyCam').addEventListener('click', async () => {
-  const txt = JSON.stringify({ v: 5, what: 'camera report', ua: navigator.userAgent, video: [cam.vw, cam.vh], label: cam.label || '', turn: [TK.scr, TK.off], turnTest: TK.Ja.map(v => Math.round(v)).concat(Math.round(TK.Jan)), fps: cam.fps, stamp: cam.cap, pictures: cam.frames, err: cam.err, lens: Math.round(CAMK.fk * 1000) / 1000, bench: Math.round(cam.H * 10) / 10, sgn: mo.sgn, hz: Math.round(mo.hz),
+  const txt = JSON.stringify({ v: 5, what: 'camera report', ua: navigator.userAgent, video: [cam.vw, cam.vh], label: cam.label || '', turn: [TK.scr, TK.off], turnTest: TK.Ja.map(v => Math.round(v)).concat(Math.round(TK.Jan)), fps: cam.fps, stamp: cam.cap, pictures: cam.frames, err: cam.err, lens: Math.round(CAMK.fk * 1000) / 1000, bench: Math.round(cam.H * 10) / 10, lateness: SLAG[scl.lag], sgn: mo.sgn, hz: Math.round(mo.hz),
     cols: 't_s,state,tilt,beta,gyro,points,agree,misfit_px,restarts,run,ok,live,Q', rows: cam.log });
   try { await navigator.clipboard.writeText(txt); $('#sensNote').textContent = 'Copied the camera report (' + cam.log.length + ' lines of numbers, no pictures). Paste it into the chat with Claude.'; }
   catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
@@ -162,7 +163,7 @@ function frame(now) {
   if (dirty) paintLiquid();
   dirty = false;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawScene(ctx, { guide: state !== 'scored' && state !== 'settling' && !viewOnly, live: state !== 'scored' && !viewOnly });
+  if (state === 'test') drawTest(ctx); else drawScene(ctx, { guide: state !== 'scored' && state !== 'settling' && !viewOnly, live: state !== 'scored' && !viewOnly });
 }
 function start(saved) {
   if (saved && (saved.pattern === 'heart' || saved.pattern === 'rosetta' || saved.pattern === 'free')) { pattern = saved.pattern; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === pattern)); }
@@ -170,7 +171,7 @@ function start(saved) {
   if (window.ResizeObserver) new ResizeObserver(layout).observe($('#stage'));
   refreshUI(); requestAnimationFrame(frame);
 }
-window.__dp = { PRM, ST, SF, tip, cfg, mo, cam, TK, scl, fus, CAMK, startCamera, stopCamera, startReplay, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
+window.__dp = { PRM, ST, SF, tip, cfg, mo, cam, TK, scl, fus, CAMK, startCamera, stopCamera, startReplay, simTest, tst, testReport, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
   setPattern(p) { pattern = p; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === p)); stopAll(); refreshUI(); },
   get score() { return lastScore; },
   hash: hashD,

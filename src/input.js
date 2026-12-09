@@ -107,7 +107,7 @@ function onMotion(e) {
   mo.acc = [lat, fwd, upA];
   for (let i = 0; i < 3; i++) mo.dv[i] += mo.acc[i] * cfg.scale * dt;
   if (cam.on) sclMotion([wE, wN, wU], o, dt);
-  if (mo.tr && state === 'pouring') trackStep(mo.tr, [lat * cfg.scale, fwd * cfg.scale, upA * cfg.scale], mo.gyro, dt);
+  if (mo.tr && (state === 'pouring' || state === 'test')) trackStep(mo.tr, [lat * cfg.scale, fwd * cfg.scale, upA * cfg.scale], mo.gyro, dt);
   if (rec.on && (rec.n++ & 1) && rec.rows.length < 900) {
     const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
     rec.rows.push([Math.round(performance.now() - rec.t0), r1(mo.a), r1(mo.b), r1(mo.g), r2(a && a.x != null ? a.x : 0), r2(a && a.x != null ? a.y : 0), r2(a && a.x != null ? a.z : 0),

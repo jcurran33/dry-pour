@@ -60,6 +60,7 @@ body.phone #scene{cursor:default}
 #foam.sinks{background:var(--crema);color:#fff}
 #tag{color:var(--ink);background:var(--signal)}
 #tag[hidden]{display:none}
+body.test #stats,body.test #foam,body.test #readout,body.test #tag{display:none}
 #readout{position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:space-between;
   font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--steel-dim);
   font-variant-numeric:tabular-nums;pointer-events:none}
@@ -167,6 +168,18 @@ footer{display:grid;gap:8px}
     </div>
   </section>
 
+  <section class="sheet" id="testSheet" hidden aria-live="polite">
+    <h2>Movement test</h2>
+    <p id="testVerdict" style="margin:0;font-weight:600;font-size:17px"></p>
+    <ul class="rows" id="testRows"></ul>
+    <p class="note" id="testNote"></p>
+    <div class="row">
+      <button type="button" class="btn quiet" id="testCopy">Copy test results</button>
+      <button type="button" class="btn quiet" id="testAgain">Run again</button>
+      <button type="button" class="btn" id="testClose" style="background:var(--ink);color:var(--milk)">Done</button>
+    </div>
+  </section>
+
   <section class="sheet" id="sens" hidden>
     <h2>Motion sensors</h2>
     <ul class="rows" id="sensRows"></ul>
@@ -181,10 +194,11 @@ footer{display:grid;gap:8px}
       <label><input type="checkbox" id="cfgInvY"> Flip forward and back</label>
       <label><input type="checkbox" id="cfgRec"> Record sensors during the next pour</label>
     </div>
-    <p class="note" id="sensNote">If the jug on screen moves the wrong way, flip that direction here. If the camera will not follow the bench, pour for a few seconds, then copy the camera report (numbers only, no pictures) and paste it back to Claude.</p>
+    <p class="note" id="sensNote">If the jug on screen moves the wrong way, flip that direction here. If the camera will not follow the bench, pour for a few seconds, then copy the camera report (numbers only, no pictures) and paste it back to Claude. The movement test asks for a few plain moves of 10 cm and shows what the app measured.</p>
     <div class="row">
       <button type="button" class="btn quiet" id="copyLog" disabled>Copy sensor log</button>
       <button type="button" class="btn quiet" id="copyCam">Copy camera report</button>
+      <button type="button" class="btn quiet" id="testBtn">Run movement test</button>
       <button type="button" class="btn" id="sensClose" style="background:var(--ink);color:var(--milk)">Done</button>
     </div>
   </section>

@@ -60,6 +60,7 @@ body.phone #scene{cursor:default}
 #foam.sinks{background:var(--crema);color:#fff}
 #tag{color:var(--ink);background:var(--signal)}
 #tag[hidden]{display:none}
+body.test #stats,body.test #foam,body.test #readout,body.test #tag{display:none}
 #readout{position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:space-between;
   font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--steel-dim);
   font-variant-numeric:tabular-nums;pointer-events:none}
@@ -167,6 +168,18 @@ footer{display:grid;gap:8px}
     </div>
   </section>
 
+  <section class="sheet" id="testSheet" hidden aria-live="polite">
+    <h2>Movement test</h2>
+    <p id="testVerdict" style="margin:0;font-weight:600;font-size:17px"></p>
+    <ul class="rows" id="testRows"></ul>
+    <p class="note" id="testNote"></p>
+    <div class="row">
+      <button type="button" class="btn quiet" id="testCopy">Copy test results</button>
+      <button type="button" class="btn quiet" id="testAgain">Run again</button>
+      <button type="button" class="btn" id="testClose" style="background:var(--ink);color:var(--milk)">Done</button>
+    </div>
+  </section>
+
   <section class="sheet" id="sens" hidden>
     <h2>Motion sensors</h2>
     <ul class="rows" id="sensRows"></ul>
@@ -181,10 +194,11 @@ footer{display:grid;gap:8px}
       <label><input type="checkbox" id="cfgInvY"> Flip forward and back</label>
       <label><input type="checkbox" id="cfgRec"> Record sensors during the next pour</label>
     </div>
-    <p class="note" id="sensNote">If the jug on screen moves the wrong way, flip that direction here. If the camera will not follow the bench, pour for a few seconds, then copy the camera report (numbers only, no pictures) and paste it back to Claude.</p>
+    <p class="note" id="sensNote">If the jug on screen moves the wrong way, flip that direction here. If the camera will not follow the bench, pour for a few seconds, then copy the camera report (numbers only, no pictures) and paste it back to Claude. The movement test asks for a few plain moves of 10 cm and shows what the app measured.</p>
     <div class="row">
       <button type="button" class="btn quiet" id="copyLog" disabled>Copy sensor log</button>
       <button type="button" class="btn quiet" id="copyCam">Copy camera report</button>
+      <button type="button" class="btn quiet" id="testBtn">Run movement test</button>
       <button type="button" class="btn" id="sensClose" style="background:var(--ink);color:var(--milk)">Done</button>
     </div>
   </section>
@@ -451,6 +465,7 @@ function floatCeiling(Q) {
 
 function advance(dt) {
   if (replay) replay.step(dt);
+  if (state === 'test') testStep(dt);
   if (state === 'pouring' || state === 'ready') readInput(dt);
   surfUpdate();
   const pouring = state === 'pouring';
@@ -467,7 +482,7 @@ function advance(dt) {
   clock += dt;
   // upright, the back camera faces the wall and has nothing to follow; that is normal. It only counts as lost once the phone has been
   // tipped over the bench for a while and the camera still has not picked the surface up.
-  camWait = state === 'pouring' && mode === 'tilt' && cam.on && !camLive() && tilt >= 40 ? camWait + dt : 0;
+  camWait = (state === 'pouring' || state === 'test') && mode === 'tilt' && cam.on && !camLive() && tilt >= 40 ? camWait + dt : 0;
   if (state === 'ready') { uprightT = tilt < 28 && mo.gyro < 90 ? uprightT + dt : 0; if (uprightT > .6) beginPour(); }
   else if (state === 'pouring') {
     restT = ST.Q > 0 ? 0 : restT + dt;
@@ -880,7 +895,7 @@ function onMotion(e) {
   mo.acc = [lat, fwd, upA];
   for (let i = 0; i < 3; i++) mo.dv[i] += mo.acc[i] * cfg.scale * dt;
   if (cam.on) sclMotion([wE, wN, wU], o, dt);
-  if (mo.tr && state === 'pouring') trackStep(mo.tr, [lat * cfg.scale, fwd * cfg.scale, upA * cfg.scale], mo.gyro, dt);
+  if (mo.tr && (state === 'pouring' || state === 'test')) trackStep(mo.tr, [lat * cfg.scale, fwd * cfg.scale, upA * cfg.scale], mo.gyro, dt);
   if (rec.on && (rec.n++ & 1) && rec.rows.length < 900) {
     const r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
     rec.rows.push([Math.round(performance.now() - rec.t0), r1(mo.a), r1(mo.b), r1(mo.g), r2(a && a.x != null ? a.x : 0), r2(a && a.x != null ? a.y : 0), r2(a && a.x != null ? a.z : 0),
@@ -1246,12 +1261,14 @@ function tkFrame(g, w, h, o) {
    the phone moves briskly in any direction (circling, a wiggle, the drop to the surface): the motion sensors feel that in real
    units, the camera sees the same move as a fraction.
    The picture never leaves the phone and is never kept: each frame is shrunk, measured and thrown away. */
-const CAMK = { fk: .72, fk0: .72, lat: .07, off: [2.2, -1.5], h0: 25, dn: 1500, gv: 2.5, gc: .7, down: .64, up: .574, near: .59 };     // dn: how noisy the sensors' side of the height comparison is against the camera's (see sclSight); focal length as a share of the frame's long side (first guess: an iPhone's main camera; refined in track.js); assumed capture delay, s; camera's place from the middle of the top edge, cm (right, up the phone); first guess at the height above the bench, cm
+const CAMK = { fk: .72, fk0: .72, lat: .07, off: [2.2, -1.5], h0: 25, gx: .08, down: .64, up: .574, near: .59 };     // gx: how fast the camera must see the phone move, in heights per second, for the moment to count towards the height (see sclSight); focal length as a share of the frame's long side (first guess: an iPhone's main camera; refined in track.js); assumed capture delay, s; camera's place from the middle of the top edge, cm (right, up the phone); first guess at the height above the bench, cm
 const tNow = () => replay ? replay.t : performance.now() / 1000, camAge = () => tNow() - cam.seen;
-const scl = { v: [0, 0, 0], gl: [0, 0, 0], hp: [0, 0, 0], dg: [0, 0, 0], ys: [0, 0, 0], yl: [0, 0, 0], hist: [], on: false, xl: [0, 0, 1], xh: [0, 0, 0], dx: [0, 0, 0], dxl: [0, 0, 0], t: 0, maps: 0, Sxx: 0, Syy: 0, Sxy: 0 };
+const scl = { v: [0, 0, 0], gl: [0, 0, 0], hp: [0, 0, 0], dg: [0, 0, 0], ys: [0, 0, 0], yl: [0, 0, 0], hist: [], on: false, xl: [0, 0, 1], xh: [0, 0, 0], dx: [0, 0, 0], dxl: [0, 0, 0], t: 0, maps: 0, Sxx: 0, Sxy: [], lag: 5 };
+// how late the camera's pictures might really be against the time the app assumes, in seconds: each is tried (see sclSight)
+const SLAG = [-.15, -.12, -.09, -.06, -.03, 0, .03, .06];
 function sclReset() {
-  for (const k of ['v', 'dg', 'ys', 'yl', 'xh', 'dx', 'dxl']) scl[k] = [0, 0, 0]; scl.hist = []; scl.on = false; scl.t = 0; scl.maps = -1; scl.w = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  const s0 = 4; scl.Syy = s0; scl.Sxx = s0 / (CAMK.h0 * CAMK.h0); scl.Sxy = s0 / CAMK.h0; cam.H = CAMK.h0;
+  for (const k of ['v', 'dg', 'ys', 'yl', 'xh', 'dx', 'dxl']) scl[k] = [0, 0, 0]; scl.hist = []; scl.on = false; scl.t = 0; scl.maps = -1; scl.w = [0, 0, 0];
+  const s0 = .0064; scl.Sxx = s0; scl.Sxy = SLAG.map(() => s0 * CAMK.h0); scl.lag = 5; cam.H = CAMK.h0;       // to begin with: 25 cm, held about as firmly as a third of a second of movement would
 }
 // called with every motion-sensor reading (a = acceleration east, north, up, m/s^2): the camera's speed in each direction as the
 // motion sensors feel it (cm/s), with slow drift removed. Only brisk movement survives, which is the part these sensors get right.
@@ -1269,23 +1286,27 @@ function sclMotion(a, o, dt) {
 // called with every camera sighting: the same speeds as the camera sees them (in heights per second); the ratio of the two is the height in cm
 function sclSight(X, tcap) {
   const T1 = .5, T2 = 1.5, dt = tcap - scl.t; scl.t = tcap;
-  if (scl.maps !== TK.maps || !(dt > .005 && dt < .25)) { scl.maps = TK.maps; scl.xl = X.slice(); scl.xh = [0, 0, 0]; scl.dx = [0, 0, 0]; scl.dxl = [0, 0, 0]; scl.w = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; scl.skip = 6; return; }
-  let y = null; for (let i = scl.hist.length - 1; i >= 0; i--) if (scl.hist[i].t <= tcap) { y = scl.hist[i].y; break; }
-  const k = Math.exp(-dt / 40);
+  if (scl.maps !== TK.maps || !(dt > .005 && dt < .25)) { scl.maps = TK.maps; scl.xl = X.slice(); scl.xh = [0, 0, 0]; scl.dx = [0, 0, 0]; scl.dxl = [0, 0, 0]; scl.w = [0, 0, 0]; scl.skip = 6; return; }
+  // the sensors' speeds at the moment the picture was taken, and at a few moments either side in case the pictures are older or newer
+  // than assumed
+  const ys = SLAG.map(L => { for (let i = scl.hist.length - 1; i >= 0; i--) if (scl.hist[i].t <= tcap + L) return scl.hist[i].y; return null; }), have = !ys.some(v => !v);
+  const k = Math.exp(-dt / 40), kw = Math.exp(-dt / .5);
   for (let i = 0; i < 3; i++) {
     scl.xl[i] += (X[i] - scl.xl[i]) * dt / T1; const hp = X[i] - scl.xl[i]; scl.dx[i] += ((hp - scl.xh[i]) / dt - scl.dx[i]) * Math.min(1, dt / .04); scl.xh[i] = hp;
     scl.dxl[i] += (scl.dx[i] - scl.dxl[i]) * dt / T2; const x = scl.dx[i] - scl.dxl[i];
-    if (!y || scl.skip) continue;
-    // A moment only counts if, over the last half second, the two measurements moved together (and moved at all). Held still, each
-    // side is mostly its own noise, and noise taken for movement would pull the height towards a wrong answer.
-    const W = scl.w[i], kw = Math.exp(-dt / .5); W[0] = W[0] * kw + x * x * dt; W[1] = W[1] * kw + y[i] * y[i] * dt; W[2] = W[2] * kw + x * y[i] * dt;
-    if (W[1] > CAMK.gv * CAMK.gv * .5 && W[2] > CAMK.gc * Math.sqrt(W[0] * W[1])) { scl.Sxx = scl.Sxx * k + x * x * dt; scl.Syy = scl.Syy * k + y[i] * y[i] * dt; scl.Sxy = scl.Sxy * k + x * y[i] * dt; }
+    if (!have || scl.skip) continue;
+    // A moment counts when the CAMERA saw clear movement over the last half second (a twelfth of the height per second or more).
+    // The choice is made on the camera's side alone because that is the clean measurement. Choosing moments by what the sensors
+    // felt, or by how well the two agreed, picks out the moments when the sensors' noise happened to point the same way as the
+    // movement, and that made slow or small movements read up to twice their size.
+    scl.w[i] = scl.w[i] * kw + x * x * dt;
+    if (scl.w[i] > CAMK.gx * CAMK.gx * .5) { scl.Sxx = scl.Sxx * k + x * x * dt; for (let j = 0; j < SLAG.length; j++) scl.Sxy[j] = scl.Sxy[j] * k + x * ys[j][i] * dt; }
   }
   if (scl.skip) scl.skip--;
-  // Both sides are noisy (the sensors wander, the picture jitters), so the ratio is taken the way that allows for both: a fit that
-  // weighs the two by how noisy each is. Over a far surface the camera's side is the shaky one; over a near one the sensors' is.
-  if (scl.Sxy > .3 * Math.sqrt(scl.Sxx * scl.Syy)) { const D = CAMK.dn, u = scl.Syy - D * scl.Sxx;
-    cam.H += (clamp((u + Math.sqrt(u * u + 4 * D * scl.Sxy * scl.Sxy)) / (2 * scl.Sxy), 8, 250) - cam.H) * Math.min(1, dt / .25); }
+  // The height is how much sensor speed goes with each unit of camera speed. The sensors' side is the noisy one, and noise there
+  // averages out of this ratio. It is worked out for each possible lateness of the pictures and the best match is used.
+  let m = 5; for (let j = 0; j < SLAG.length; j++) if (scl.Sxy[j] > scl.Sxy[m] * 1.02) m = j; scl.lag = m;
+  if (scl.Sxy[m] > 0) cam.H += (clamp(scl.Sxy[m] / scl.Sxx, 8, 250) - cam.H) * Math.min(1, dt / .25);
 }
 // One picture from the back camera: g = its brightness, w x h pixels, taken at time tcap.
 function camSight(g, w, h, tcap) {
@@ -1547,6 +1568,173 @@ const POURS = {
     {d: 0.8, tilt: 0} ] }
 };
 
+/* ───────────── movement test ─────────────
+   A way to check the tracking on its own, with no milk. The phone is tipped over the bench as when pouring, the app asks for one plain
+   move at a time by a known distance (10 cm), and shows what it measured. Nothing is smoothed or helped along here: what is shown is
+   the raw estimate the jug is placed from. The results, and a five-times-a-second record of what the camera and the motion sensors each
+   said, can be copied as numbers and pasted to Claude. */
+const TD = 10;
+const TSTEPS = [
+  { k: 'right', ask: TD + ' cm right', say: 'Move the phone <b>' + TD + ' cm to the right</b> and hold it still.', want: [TD, 0, 0] },
+  { k: 'right, back', ask: 'back to the start', say: 'Bring it <b>back to where it started</b> and hold it still.' },
+  { k: 'away', ask: TD + ' cm away', say: 'Push it <b>' + TD + ' cm away from you</b> and hold it still.', want: [0, TD, 0] },
+  { k: 'away, back', ask: 'back to the start', say: 'Bring it <b>back to where it started</b> and hold it still.' },
+  { k: 'down', ask: TD + ' cm down', say: '<b>Lower it ' + TD + ' cm</b> and hold it still.', want: [0, 0, -TD] },
+  { k: 'down, back', ask: 'back to the start', say: 'Lift it <b>back up to where it started</b> and hold it still.' },
+  { k: 'wiggle', ask: 'wiggle', say: '<b>Wiggle it side to side</b>, about 1 cm each way, and keep going for five seconds, until it flashes.', wig: true } ];
+const tst = { i: -9, t: 0, st: 0, ready: 0, e0: [0, 0, 0], s0: [0, 0, 0], p: [0, 0, 0], eh: [], moved: false, still: 0, act: 0, sp: 0, liveT: 0, liveAll: 0, tAll: 0,
+  res: [], log: [], logT: 0, trail: [], wig: [], wt: 0, tap: false, flash: 0 };
+let actx = null, wake = null;
+function beepInit() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
+function beep(f) {
+  tst.flash = .35; if (!actx || replay) return;
+  try { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime; o.frequency.value = f || 880; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .18); o.connect(g); g.connect(actx.destination); o.start(); o.stop(t + .2); } catch (e) {}
+}
+// keep the screen from dimming and locking while the phone is being held as a jug and not touched
+async function keepAwake() { try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }
+const r1 = v => Math.round(v * 10) / 10, r1v = v => v.map(r1);
+
+async function startTest() {
+  beepInit(); sens.hidden = true; $('#sheet').hidden = true; $('#testSheet').hidden = true;
+  if (mode !== 'tilt') setMode('tilt'); else { stopAll(); refreshUI(); }
+  go.disabled = true;
+  const ok = await startMotion();
+  if (!ok) { refreshUI(); coach('The motion sensors are not available here, so there is nothing to test. <em>On a phone, open the page at its own https address and allow motion access.</em>'); return; }
+  if (cfg.cam && !cam.on) { coach('Starting the back camera, which measures where the phone is. <em>The picture stays on this phone.</em>'); await Promise.race([startCamera(), new Promise(r => setTimeout(r, 9000))]); }
+  keepAwake(); beginTest();
+}
+function beginTest() {
+  newCup(); mo.tr = makeTracker(); mo.F0 = rot().F.slice(); viewOnly = false; setTag('');
+  Object.assign(tst, { i: -2, t: 0, st: 0, ready: 0, e0: [0, 0, 0], s0: [0, 0, 0], p: [0, 0, 0], eh: [], moved: false, still: 0, act: 0, sp: 0, liveT: 0, liveAll: 0, tAll: 0, res: [], log: [], logT: 0, trail: [], wig: [], wt: 0, tap: false, flash: 0 });
+  state = 'test'; refreshUI();
+}
+// the test driven by the simulated phone instead of a real one (for checking the test itself)
+function simTest(cmds, opt) {
+  stopAll(); modeBefore = mode; mode = 'tilt'; listen(); mo.sgnAcc = 0; mo.sgn = 1; mo.a = 0; mo.b = 90; mo.g = 0; mo.gyro = 0;
+  if (cam.on && !cam.sim) stopCamera();
+  replay = makeVPhone(cmds, opt); replay.label = 'Test'; ohist.length = 0;
+  if (opt && opt.cam) { cam.sim = cam.on = true; cam.ok = false; cam.seen = -9; cam.u0 = null; tkReset(); if (!opt.cam.keep) { tkCalReset(); tkTurnReset(); } sclReset(); }
+  beginTest();
+}
+function testNext() {
+  tst.i++; tst.st = 0; tst.still = 0; tst.moved = false; tst.liveT = 0; tst.tap = false; tst.s0 = fus.e.slice(); tst.wig = []; tst.wt = 0;
+  if (tst.i >= TSTEPS.length) testShow();
+}
+function testDone() {
+  const S = TSTEPS[tst.i], n = Math.min(18, tst.trail.length), a = [0, 0, 0];
+  for (let i = tst.trail.length - n; i < tst.trail.length; i++) for (let k = 0; k < 3; k++) a[k] += tst.trail[i][k] / n;      // where it settled: the last third of a second
+  const r = { k: S.k, T: r1(tst.st), live: Math.round(100 * tst.liveT / Math.max(.01, tst.st)), moved: tst.moved, tapped: tst.tap };
+  if (S.wig) { const w = wigStats(tst.wig); r.moved = w.swings > 0; r.swings = w.swings; r.amp = Math.round(w.amp * 100) / 100; r.ok = w.swings >= 3 && w.amp >= .4 && w.amp <= 2.5; }
+  else {
+    r.at = r1v(a); r.d = r1v(a.map((v, k) => v - (tst.s0[k] - tst.e0[k])));
+    if (S.want) { const L = Math.hypot(S.want[0], S.want[1], S.want[2]), u = S.want.map(v => v / L), al = r.d[0] * u[0] + r.d[1] * u[1] + r.d[2] * u[2];
+      r.want = S.want; r.along = r1(al); r.offLine = r1(Math.hypot(r.d[0] - al * u[0], r.d[1] - al * u[1], r.d[2] - al * u[2])); r.ok = al >= .7 * L && al <= 1.35 * L && r.offLine <= .35 * L; }
+    else { r.out = r1(Math.hypot(a[0], a[1], a[2])); r.ok = r.out <= 2.5; }
+  }
+  tst.res.push(r); beep(S.wig ? 1320 : 880); testNext();
+}
+// side-to-side swings in a run of sideways positions: turn-rounds counted once the phone has come back 3 mm from an extreme
+function wigStats(xs) {
+  if (!xs.length) return { swings: 0, amp: 0 };
+  let dir = 0, hi = xs[0], lo = xs[0], ext = xs[0], last = xs[0], n = 0, sum = 0;
+  for (const x of xs) {
+    if (dir === 0) { if (x > hi) hi = x; if (x < lo) lo = x; if (hi - x > .3) { dir = -1; last = hi; ext = x; } else if (x - lo > .3) { dir = 1; last = lo; ext = x; } }
+    else if (dir > 0) { if (x > ext) ext = x; else if (ext - x > .3) { sum += Math.abs(ext - last); n++; last = ext; dir = -1; ext = x; } }
+    else if (x < ext) ext = x; else if (x - ext > .3) { sum += Math.abs(ext - last); n++; last = ext; dir = 1; ext = x; }
+  }
+  return { swings: Math.floor(n / 2), amp: n ? sum / n / 2 : 0 };
+}
+function testStep(dt) {
+  const o = rot(); tilt = readTilt(); tst.t += dt; if (tst.flash > 0) tst.flash -= dt;
+  // how still the phone is, judged from the sensors alone, so that a step can end even where the tracking has missed the move
+  tst.act += (Math.hypot(mo.acc[0], mo.acc[1], mo.acc[2]) - tst.act) * (1 - Math.exp(-dt / .15));
+  const calm = tst.act < .6 && mo.gyro < 20;
+  if (tst.i === -2) {
+    tst.ready = tilt >= 40 && tilt <= 88 && calm ? tst.ready + dt : 0;
+    coach('Movement test. Lay a ruler or tape measure on the bench if you have one. ' + (tilt < 40 ? '<b>Tip the phone forward as if pouring</b> (it is at ' + Math.round(tilt / 5) * 5 + '° now; 55° to 70° is good) and hold it still over the bench.' : '<b>Hold it still</b> over the bench…'));
+    if (tst.ready > .7 || (tst.tap && tilt >= 40)) { mo.tr = makeTracker(); mo.F0 = o.F.slice(); flowed = true; onFirstFlow(); tst.i = -1; tst.st = 0; tst.still = 0; tst.tap = false; tst.eh = []; }
+    testLog(dt, [0, 0, 0]); return;
+  }
+  if (tst.i >= TSTEPS.length) return;
+  const e = fuse(o, dt), live = camLive();
+  if (!(isFinite(e[0]) && isFinite(e[1]) && isFinite(e[2]))) { fus.e = [0, 0, 0]; fus.S = null; fus.a0 = [0, 0, 0]; fus.buf = []; fus.h = []; mo.dv = [0, 0, 0]; cam.ref = null; cam.u0 = null; cam.ok = false; e[0] = e[1] = e[2] = 0; }
+  // ...and from the estimate not having gone anywhere in the last half second (under 12 mm: a hand holding a phone in the air sways by a few)
+  tst.eh.push(e.slice()); if (tst.eh.length > 30) tst.eh.shift(); tst.sp = Math.hypot(e[0] - tst.eh[0][0], e[1] - tst.eh[0][1], e[2] - tst.eh[0][2]);
+  tst.still = calm && tst.sp < 1.2 ? tst.still + dt : 0; tst.st += dt;
+  const p = tst.p = [e[0] - tst.e0[0], e[1] - tst.e0[1], e[2] - tst.e0[2]];
+  if (tst.i === -1) {
+    // the starting point has been taken; give the camera a moment to pick the bench up, then begin
+    coach(cam.on ? (live ? 'The camera has the bench. <b>Hold still…</b>' : '<b>Hold still</b> while the camera finds the bench… <em>It needs something with detail under it: a tea towel, a chopping board, a newspaper.</em>') : '<b>Hold still…</b> <em>The camera is off, so this tests the motion sensors alone.</em>');
+    if (tst.st > 1.2 && ((tst.still > .6 && (live || !cam.on || tst.st > 4)) || tst.st > 8 || tst.tap)) { tst.e0 = e.slice(); tst.p = [0, 0, 0]; tst.trail = []; beep(660); testNext(); }
+    testLog(dt, e); return;
+  }
+  tst.trail.push(p); if (tst.trail.length > 150) tst.trail.shift();
+  tst.tAll += dt; if (live) { tst.liveAll += dt; tst.liveT += dt; }
+  const S = TSTEPS[tst.i];
+  if (Math.hypot(e[0] - tst.s0[0], e[1] - tst.s0[1], e[2] - tst.s0[2]) > 3) tst.moved = true;      // a move counts once the estimate has gone 3 cm; if it never does, the step times out and says so
+  coach('Step ' + (tst.i + 1) + ' of ' + TSTEPS.length + '. ' + S.say + ' <em>It flashes and beeps when the reading is taken. If it does not, tap the picture.</em>');
+  if (S.wig) { tst.wig.push(p[0]); if (tst.st > 5 || tst.tap) testDone(); }
+  else if ((tst.moved && tst.still > .8 && tst.st > 1.5) || tst.st > 12 || tst.tap) testDone();
+  testLog(dt, e);
+}
+// five times a second: the blended estimate, what the camera alone and the motion sensors alone said, and what the camera could see
+function testLog(dt, e) {
+  tst.logT += dt; if (tst.logT < .2 || tst.log.length >= 900) return; tst.logT = 0;
+  const c = cam.ref ? cam.p.map((v, i) => r1(v - cam.ref[i])) : [null, null, null], s = mo.raw0 && tst.i > -2 ? fus.r.map((v, i) => r1(v - mo.raw0[i])) : [null, null, null];
+  tst.log.push([r1(tst.t), tst.i, Math.round(tilt), Math.round(mo.gyro), Math.round(tst.act * 100) / 100, r1(e[0]), r1(e[1]), r1(e[2]), c[0], c[1], c[2], s[0], s[1], s[2],
+    camLive() ? 1 : 0, TK.n, TK.pts.length, Math.round(TK.A * 1000) / 1000, TK.maps, r1(cam.H), Math.round(CAMK.fk * 1000) / 1000, r1(TK.rms || 0)]);
+}
+function testShow() {
+  const pct = Math.round(100 * tst.liveAll / Math.max(.01, tst.tAll)), ok = tst.res.filter(r => r.ok).length;
+  $('#testVerdict').textContent = ok + ' of ' + tst.res.length + ' checks in range. ' + (!cam.on ? 'The camera was off: motion sensors only.' : pct >= 80 ? 'The camera followed the bench for ' + pct + '% of the test.' : 'The camera followed the bench for only ' + pct + '% of the test.');
+  $('#testRows').innerHTML = tst.res.map((r, i) => '<li><span>' + TSTEPS[i].ask + '</span><span>' + (r.swings != null ? 'read ' + r.swings + ' swings of ±' + r.amp.toFixed(1) + ' cm' : r.want ? 'read ' + r.along.toFixed(1) + ' cm<i>, ' + r.offLine.toFixed(1) + ' off line</i>' : 'read ' + r.out.toFixed(1) + ' cm out')
+    + (r.ok ? ' ✓' : ' ✗') + (!r.moved ? '<i> (no move noticed)</i>' : '') + '</span></li>').join('');
+  $('#testNote').textContent = 'In range means: a 10 cm move read as 7 to 13.5 cm and no more than 3.5 cm off its line; back at the start within 2.5 cm; three or more swings of 0.4 to 2.5 cm. Copy the results (numbers only, no pictures) and paste them into the chat with Claude.';
+  $('#testSheet').hidden = false; coach('Test finished.'); refreshUI();
+}
+function testReport() {
+  return JSON.stringify({ v: 1, what: 'movement test', ua: navigator.userAgent, asked_cm: TD, cfg, sgn: mo.sgn, hz: Math.round(mo.hz),
+    camera: { on: cam.on, err: cam.err, label: cam.label || '', video: [cam.vw, cam.vh], fps: cam.fps, stamp: cam.cap, lens: Math.round(CAMK.fk * 1000) / 1000, bench: r1(cam.H), lateness: SLAG[scl.lag], turn: [TK.scr, TK.off], turnTest: TK.Ja.map(v => Math.round(v)).concat(Math.round(TK.Jan)), followed_pct: Math.round(100 * tst.liveAll / Math.max(.01, tst.tAll)) },
+    steps: tst.res, cols: 't_s,step,tilt,gyro,accel,x,y,z,cam_x,cam_y,cam_z,sens_x,sens_y,sens_z,following,agree,points,height_ratio,restarts,bench_cm,lens,misfit_px', rows: tst.log });
+}
+// the picture during the test: the bench seen from above (where the spout has moved to, in cm from the start) and a height scale beside it
+function drawTest(c) {
+  c.clearRect(0, 0, VW, VH);
+  const R = 16, top = 130, bw = 44, sq = Math.max(120, Math.min(VW - bw - 34, VH - top - 14)), s = sq / (2 * R), x0 = 10, cx = x0 + sq / 2, cy = top + sq / 2, P = tst.p, S = TSTEPS[tst.i];
+  const mono = (px, w) => (w || 500) + ' ' + px + 'px "IBM Plex Mono", ui-monospace, Menlo, monospace', run = tst.i >= 0 && tst.i < TSTEPS.length;
+  // the readings, large
+  c.textAlign = 'right'; c.textBaseline = 'alphabetic';
+  const rows = [['Right', P[0]], ['Away', P[1]], ['Up', P[2]]];
+  rows.forEach((r, i) => { const y = 54 + i * 27; c.font = mono(11); c.fillStyle = '#7d989e'; c.fillText(r[0].toUpperCase(), VW - 150, y - 3); c.font = mono(24); c.fillStyle = '#f6eedf'; c.fillText((tst.i >= -1 ? (r[1] >= 0 ? '+' : '−') + Math.abs(r[1]).toFixed(1) : '–') + ' cm', VW - 10, y); });
+  c.font = mono(11); c.fillStyle = '#7d989e'; c.fillText('TILT ' + Math.round(tilt) + '°', VW - 10, 22);
+  // the bench from above
+  c.fillStyle = 'rgba(6,22,26,.5)'; c.fillRect(x0, top, sq, sq);
+  c.lineWidth = 1; c.font = mono(9); c.textAlign = 'left';
+  for (let g = -15; g <= 15; g += 5) { c.strokeStyle = g ? 'rgba(198,209,212,.16)' : 'rgba(198,209,212,.4)'; c.beginPath(); c.moveTo(cx + g * s, top); c.lineTo(cx + g * s, top + sq); c.moveTo(x0, cy - g * s); c.lineTo(x0 + sq, cy - g * s); c.stroke();
+    if (g > 0) { c.fillStyle = '#7d989e'; c.fillText(g, cx + g * s + 3, cy + 11); } }
+  c.fillStyle = '#7d989e'; c.textAlign = 'center'; c.fillText('AWAY ↑', cx, top + 11); c.textAlign = 'right'; c.fillText('RIGHT →', x0 + sq - 4, cy - 5);
+  const inb = v => clamp(v, -R, R), tgt = run && !S.wig ? (S.want ? S.want.map((v, k) => v + tst.s0[k] - tst.e0[k]) : [0, 0, 0]) : null;
+  if (tgt) { c.strokeStyle = '#ffb347'; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.arc(cx + inb(tgt[0]) * s, cy - inb(tgt[1]) * s, 1.5 * s, 0, 7); c.stroke(); c.setLineDash([]); }
+  if (tst.trail.length > 1) { c.strokeStyle = 'rgba(246,238,223,.35)'; c.lineWidth = 1.5; c.beginPath(); tst.trail.forEach((q, i) => { const X = cx + inb(q[0]) * s, Y = cy - inb(q[1]) * s; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.stroke(); }
+  if (tst.i >= -1) { c.fillStyle = '#f6eedf'; c.beginPath(); c.arc(cx + inb(P[0]) * s, cy - inb(P[1]) * s, 7, 0, 7); c.fill(); c.strokeStyle = '#1b1410'; c.lineWidth = 1.5; c.stroke(); }
+  // the height scale
+  const hx = x0 + sq + 12; c.fillStyle = 'rgba(6,22,26,.5)'; c.fillRect(hx, top, bw, sq);
+  for (let g = -15; g <= 15; g += 5) { c.strokeStyle = g ? 'rgba(198,209,212,.16)' : 'rgba(198,209,212,.4)'; c.lineWidth = 1; c.beginPath(); c.moveTo(hx, cy - g * s); c.lineTo(hx + bw, cy - g * s); c.stroke(); }
+  c.fillStyle = '#7d989e'; c.textAlign = 'center'; c.fillText('UP ↑', hx + bw / 2, top + 11);
+  if (tgt) { c.strokeStyle = '#ffb347'; c.lineWidth = 2; c.setLineDash([5, 4]); c.strokeRect(hx + 4, cy - inb(tgt[2]) * s - 1.5 * s, bw - 8, 3 * s); c.setLineDash([]); }
+  if (tst.i >= -1) { c.fillStyle = '#f6eedf'; c.fillRect(hx + 2, cy - inb(P[2]) * s - 3, bw - 4, 6); }
+  if (tst.i === -2) { c.fillStyle = '#f6eedf'; c.font = '600 15px "Bricolage Grotesque", sans-serif'; c.textAlign = 'center'; c.fillText(tilt < 40 ? 'Tip the phone forward' : 'Hold still…', cx, cy - 24); }
+  if (tst.flash > 0) { c.fillStyle = 'rgba(255,179,71,' + Math.min(.55, tst.flash * 2) + ')'; c.fillRect(0, 0, VW, VH); }
+}
+scene.addEventListener('pointerdown', () => { if (state === 'test' && tst.i < TSTEPS.length) tst.tap = true; });
+$('#testBtn').addEventListener('click', startTest);
+$('#testAgain').addEventListener('click', () => { $('#testSheet').hidden = true; if (replay) return; startTest(); });
+$('#testClose').addEventListener('click', () => { $('#testSheet').hidden = true; stopAll(); refreshUI(); });
+$('#testCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(testReport()); $('#testNote').textContent = 'Copied the test results (' + tst.res.length + ' steps and ' + tst.log.length + ' lines of numbers, no pictures). Paste them into the chat with Claude.'; }
+  catch (e) { $('#testNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
+});
+
 /* ───────────── score sheet ───────────── */
 let lastScore = null;
 function hashD() { let h = 2166136261; for (let i = 0; i < D.length; i++) { h ^= Math.round(D[i] * 255); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
@@ -1599,12 +1787,13 @@ function coach(html) { const el = $('#coach'); if (el.dataset.t !== html) { el.d
 function setTag(t) { const el = $('#tag'); el.hidden = !t; el.textContent = t || ''; }
 function refreshUI() {
   document.body.classList.toggle('phone', mode === 'tilt' || !!replay);
-  document.body.classList.toggle('view', viewOnly);
+  document.body.classList.toggle('view', viewOnly); document.body.classList.toggle('test', state === 'test');
   $('#watch').hidden = !(state === 'idle') || pattern === 'free';
-  if (replay) { go.disabled = false; go.textContent = 'Stop'; coach('Claude is pouring this one by moving a simulated phone. The jug you see is only what the app worked out from that phone\'s ' + (cam.sim ? 'back camera and motion sensors.' : 'motion sensors.')); }
+  if (state === 'test') { go.disabled = false; go.textContent = 'Stop test'; }
+  else if (replay) { go.disabled = false; go.textContent = 'Stop'; coach('Claude is pouring this one by moving a simulated phone. The jug you see is only what the app worked out from that phone\'s ' + (cam.sim ? 'back camera and motion sensors.' : 'motion sensors.')); }
   else if (state === 'idle') {
     go.disabled = false; go.textContent = 'Start pour';
-    coach(mode === 'tilt' ? (cfg.cam ? 'Your phone is the jug and its top edge is the spout. Stand at a bench or table and pour over it. Tipped forward, the back camera looks down at the bench and measures how the phone moves, so lower it, bring it forward and back, and move it side to side just as you would a jug. <em>Start with the phone upright. Whatever the camera faces then (a wall, the room) is ignored; it starts measuring from the bench once you tip forward. Pour over something with detail on it, not a bare white top. Lock screen rotation. The picture never leaves your phone.</em>'
+    coach(mode === 'tilt' ? (cfg.cam ? 'Your phone is the jug and its top edge is the spout. Stand at a bench or table and pour over it. Tipped forward, the back camera looks down at the bench and measures how the phone moves, so lower it, bring it forward and back, and move it side to side just as you would a jug. <em>Start with the phone upright. Whatever the camera faces then (a wall, the room) is ignored; it starts measuring from the bench once you tip forward. Pour over something with detail on it, not a bare white top. Lock screen rotation. The picture never leaves your phone. To check the tracking on its own, open Sensors and run the movement test.</em>'
         : 'Your phone is the jug and its top edge is the spout. Stand, hold it upright, tip the top forward to pour. Lower it in one clear move to bring the jug down; swing the top left and right to aim; wiggle for layers. <em>Lock screen rotation.</em>')
       : 'Drag on the cup to aim. Left slider tips the jug, right slider sets its height. High and thin dives under; low and full floats foam. <em>Keys: arrows tilt, W and S height.</em>');
   } else if (state === 'ready') { go.disabled = false; go.textContent = 'Cancel'; if (replay || mode !== 'tilt') coach('Hold the phone upright, like a full jug standing over the cup. The pour starts when it is steady.'); }
@@ -1617,19 +1806,19 @@ document.querySelectorAll('#patterns button').forEach(b => b.addEventListener('c
   $('#sheet').hidden = true; stopAll(); refreshUI();
 }));
 document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
-function stopAll() { if (replay) { replay = null; mode = modeBefore; } if (cam.sim) { cam.sim = cam.on = cam.ok = false; } state = 'idle'; viewOnly = false; setTag(''); newCup(); }
+function stopAll() { $('#testSheet').hidden = true; if (wake) { try { wake.release(); } catch (e) {} } if (replay) { replay = null; mode = modeBefore; } if (cam.sim) { cam.sim = cam.on = cam.ok = false; } state = 'idle'; viewOnly = false; setTag(''); newCup(); }
 function setMode(m) {
   stopAll(); mode = m; if (m !== 'tilt' && cam.on) stopCamera(); document.querySelectorAll('#modes button').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === m));
   refreshUI();
 }
 go.addEventListener('click', async () => {
-  if (replay) { stopAll(); return refreshUI(); }
+  if (replay || state === 'test') { stopAll(); return refreshUI(); }
   if (state === 'pouring') return finish();
   if (state === 'ready') { stopAll(); return refreshUI(); }
   if (state !== 'idle') return;
   $('#sheet').hidden = true; viewOnly = false; setTag('');
   if (mode === 'tilt') {
-    go.disabled = true;
+    go.disabled = true; keepAwake();
     const ok = await startMotion();
     if (!ok) { setMode('touch'); coach('The motion sensors are not available here, so the phone cannot act as the jug. Touch controls still work. <em>On a phone, open the page at its own https address and allow motion access.</em>'); return; }
     if (cfg.cam && !cam.on) {      // the camera is what measures where the phone is; if it cannot start, the motion sensors carry on alone
@@ -1675,7 +1864,7 @@ $('#copyLog').addEventListener('click', async () => {
   catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
 });
 $('#copyCam').addEventListener('click', async () => {
-  const txt = JSON.stringify({ v: 5, what: 'camera report', ua: navigator.userAgent, video: [cam.vw, cam.vh], label: cam.label || '', turn: [TK.scr, TK.off], turnTest: TK.Ja.map(v => Math.round(v)).concat(Math.round(TK.Jan)), fps: cam.fps, stamp: cam.cap, pictures: cam.frames, err: cam.err, lens: Math.round(CAMK.fk * 1000) / 1000, bench: Math.round(cam.H * 10) / 10, sgn: mo.sgn, hz: Math.round(mo.hz),
+  const txt = JSON.stringify({ v: 5, what: 'camera report', ua: navigator.userAgent, video: [cam.vw, cam.vh], label: cam.label || '', turn: [TK.scr, TK.off], turnTest: TK.Ja.map(v => Math.round(v)).concat(Math.round(TK.Jan)), fps: cam.fps, stamp: cam.cap, pictures: cam.frames, err: cam.err, lens: Math.round(CAMK.fk * 1000) / 1000, bench: Math.round(cam.H * 10) / 10, lateness: SLAG[scl.lag], sgn: mo.sgn, hz: Math.round(mo.hz),
     cols: 't_s,state,tilt,beta,gyro,points,agree,misfit_px,restarts,run,ok,live,Q', rows: cam.log });
   try { await navigator.clipboard.writeText(txt); $('#sensNote').textContent = 'Copied the camera report (' + cam.log.length + ' lines of numbers, no pictures). Paste it into the chat with Claude.'; }
   catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
@@ -1711,7 +1900,7 @@ function frame(now) {
   if (dirty) paintLiquid();
   dirty = false;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawScene(ctx, { guide: state !== 'scored' && state !== 'settling' && !viewOnly, live: state !== 'scored' && !viewOnly });
+  if (state === 'test') drawTest(ctx); else drawScene(ctx, { guide: state !== 'scored' && state !== 'settling' && !viewOnly, live: state !== 'scored' && !viewOnly });
 }
 function start(saved) {
   if (saved && (saved.pattern === 'heart' || saved.pattern === 'rosetta' || saved.pattern === 'free')) { pattern = saved.pattern; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === pattern)); }
@@ -1719,7 +1908,7 @@ function start(saved) {
   if (window.ResizeObserver) new ResizeObserver(layout).observe($('#stage'));
   refreshUI(); requestAnimationFrame(frame);
 }
-window.__dp = { PRM, ST, SF, tip, cfg, mo, cam, TK, scl, fus, CAMK, startCamera, stopCamera, startReplay, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
+window.__dp = { PRM, ST, SF, tip, cfg, mo, cam, TK, scl, fus, CAMK, startCamera, stopCamera, startReplay, simTest, tst, testReport, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
   setPattern(p) { pattern = p; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === p)); stopAll(); refreshUI(); },
   get score() { return lastScore; },
   hash: hashD,
