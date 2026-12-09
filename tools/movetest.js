@@ -1,12 +1,12 @@
 // Runs the app's own movement test with the simulated phone doing what the test asks, and prints what the test reported.
-// node tools/movetest.js [out-dir] [key=value ...]   keys: cam=0 (camera off)  camk={json} (tracker settings)  seed=N  wall=cm bench=cm  scale=X (hand moves X times the asked distance)  slow=1 (each move takes 3 s)
+// node tools/movetest.js [out-dir] [key=value ...]   keys: cam=0 (camera off)  camk={json} (tracker settings)  seed=N  wall=cm bench=cm  scale=X (hand moves X times the asked distance)  slow=1 (each move takes 3 s)  tilt=deg (how far the phone is tipped, 60 unless given)
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 (async () => {
   const args = process.argv.slice(2), out = args[0] && !args[0].includes('=') ? args.shift() : null, kv = Object.fromEntries(args.map(s => s.split('=')));
   const k = kv.scale ? +kv.scale : 1, D = 10 * k, mv = kv.slow ? 3 : 1, hold = 5;
   const camOpt = kv.cam === '0' ? false : Object.assign({}, kv.wall ? { wall: +kv.wall } : {}, kv.bench ? { h: +kv.bench } : {});
   const opt = { seed: kv.seed ? +kv.seed : 1, cam: camOpt === false ? false : (Object.keys(camOpt).length ? camOpt : true) };
-  const cmds = [{ d: 1 }, { d: .9, tilt: 60 }, { d: 5 },
+  const cmds = [{ d: 1 }, { d: .9, tilt: kv.tilt ? +kv.tilt : 60 }, { d: 5 },
     { d: mv, x: D }, { d: hold }, { d: mv, x: 0 }, { d: hold },
     { d: mv, y: D }, { d: hold }, { d: mv, y: 0 }, { d: hold },
     { d: mv, z: -D }, { d: hold }, { d: mv, z: 0 }, { d: 2.5 },

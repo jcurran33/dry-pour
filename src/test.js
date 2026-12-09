@@ -24,7 +24,15 @@ function beep(f) {
 async function keepAwake() { try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }
 const r1 = v => Math.round(v * 10) / 10, r1v = v => v.map(r1);
 
-async function startTest() {
+// The camera is what measures where the phone is. If it has been switched off, say so before testing instead of failing quietly.
+function testAsk() {
+  sens.hidden = true; $('#sheet').hidden = true;
+  $('#testVerdict').textContent = 'The back camera is switched off.'; $('#testRows').innerHTML = '';
+  $('#testNote').textContent = 'Without it the app has only the motion sensors. They cannot see a slow move, or a move toward or away from you, so most of this test would fail and so would a pour. The camera watches the bench under the phone to measure how the phone moves. The picture stays on this phone.';
+  $('#testPreRow').hidden = false; $('#testSensOnly').hidden = false; $('#testDoneRow').hidden = true; $('#testSheet').hidden = false;
+}
+async function startTest(sensOnly) {
+  if (!cfg.cam && sensOnly !== true) return testAsk();
   beepInit(); sens.hidden = true; $('#sheet').hidden = true; $('#testSheet').hidden = true;
   if (mode !== 'tilt') setMode('tilt'); else { stopAll(); refreshUI(); }
   go.disabled = true;
@@ -116,11 +124,11 @@ function testLog(dt, e) {
 }
 function testShow() {
   const pct = Math.round(100 * tst.liveAll / Math.max(.01, tst.tAll)), ok = tst.res.filter(r => r.ok).length;
-  $('#testVerdict').textContent = ok + ' of ' + tst.res.length + ' checks in range. ' + (!cam.on ? 'The camera was off: motion sensors only.' : pct >= 80 ? 'The camera followed the bench for ' + pct + '% of the test.' : 'The camera followed the bench for only ' + pct + '% of the test.');
+  $('#testVerdict').textContent = ok + ' of ' + tst.res.length + ' checks in range. ' + (!cam.on ? (cfg.cam && !replay ? 'The camera did not start' + (cam.err ? ' (' + cam.err + ')' : '') + ', so this was motion sensors only.' : 'The camera was switched off, so this was motion sensors only.') : pct >= 80 ? 'The camera followed the bench for ' + pct + '% of the test.' : 'The camera followed the bench for only ' + pct + '% of the test.');
   $('#testRows').innerHTML = tst.res.map((r, i) => '<li><span>' + TSTEPS[i].ask + '</span><span>' + (r.swings != null ? 'read ' + r.swings + ' swings of ±' + r.amp.toFixed(1) + ' cm' : r.want ? 'read ' + r.along.toFixed(1) + ' cm<i>, ' + r.offLine.toFixed(1) + ' off line</i>' : 'read ' + r.out.toFixed(1) + ' cm out')
     + (r.ok ? ' ✓' : ' ✗') + (!r.moved ? '<i> (no move noticed)</i>' : '') + '</span></li>').join('');
   $('#testNote').textContent = 'In range means: a 10 cm move read as 7 to 13.5 cm and no more than 3.5 cm off its line; back at the start within 2.5 cm; three or more swings of 0.4 to 2.5 cm. Copy the results (numbers only, no pictures) and paste them into the chat with Claude.';
-  $('#testSheet').hidden = false; coach('Test finished.'); refreshUI();
+  $('#testPreRow').hidden = !!cfg.cam; $('#testSensOnly').hidden = true; $('#testDoneRow').hidden = false; $('#testSheet').hidden = false; coach('Test finished.'); refreshUI();
 }
 function testReport() {
   return JSON.stringify({ v: 1, what: 'movement test', ua: navigator.userAgent, asked_cm: TD, cfg, sgn: mo.sgn, hz: Math.round(mo.hz),
@@ -158,7 +166,9 @@ function drawTest(c) {
 }
 scene.addEventListener('pointerdown', () => { if (state === 'test' && tst.i < TSTEPS.length) tst.tap = true; });
 $('#testBtn').addEventListener('click', startTest);
-$('#testAgain').addEventListener('click', () => { $('#testSheet').hidden = true; if (replay) return; startTest(); });
+$('#testAgain').addEventListener('click', () => { $('#testSheet').hidden = true; if (replay) return; startTest(true); });
+$('#testCamOn').addEventListener('click', () => { cfg.cam = true; saveCfg(); $('#cfgCam').checked = true; startTest(); });
+$('#testSensOnly').addEventListener('click', () => startTest(true));
 $('#testClose').addEventListener('click', () => { $('#testSheet').hidden = true; stopAll(); refreshUI(); });
 $('#testCopy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(testReport()); $('#testNote').textContent = 'Copied the test results (' + tst.res.length + ' steps and ' + tst.log.length + ' lines of numbers, no pictures). Paste them into the chat with Claude.'; }

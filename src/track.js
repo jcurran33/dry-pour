@@ -229,7 +229,10 @@ function tkFrame(g, w, h, o) {
       else if (!TK.ko || TK.frames - TK.kn > 45) tkKey(o);
       else if (TK.frames - TK.kn >= 8) {
         const dot = o.Zc[0] * TK.ko.Zc[0] + o.Zc[1] * TK.ko.Zc[1] + o.Zc[2] * TK.ko.Zc[2], zr = Math.hypot(z[0], z[1]) / Math.hypot(TK.kz[0], TK.kz[1]);
-        if (dot < .9976 || Math.abs(zr - 1) > .08 || Math.hypot(b[0] - TK.kb[0], b[1] - TK.kb[1]) > .1 * Math.hypot(z[0], z[1])) {
+        // (a camera looking straight down learns nothing about its lens from being moved: the picture only slides and grows, whatever
+        // the lens. Held like that it has to wait until the phone is tipped.)
+        const slant = Math.min(o.Zc[2], TK.ko.Zc[2]) < .966;
+        if (dot < .9976 || (slant && (Math.abs(zr - 1) > .08 || Math.hypot(b[0] - TK.kb[0], b[1] - TK.kb[1]) > .1 * Math.hypot(z[0], z[1])))) {
           if (tkCal(o, w, h)) { const f2 = CAMK.fk * Math.max(w, h); TK.f = f2;       // the lens figure moved: put every patch back on the surface with the new one
             for (const p of TK.pts) { const u = tkRay(p.x, p.y, o, f2, cx, cy); p.n = u; p.wt = u ? u[2] : 0; if (p.q) p.q = u ? [z[0] * u[0] - z[1] * u[1] + b[0], z[1] * u[0] + z[0] * u[1] + b[1]] : null; p.z0 = zm; p.b0 = [b[0], b[1]]; } }
           tkKey(o); }

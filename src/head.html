@@ -82,7 +82,7 @@ body.phone .gauge,body.view .gauge{display:none}
 footer{display:grid;gap:8px}
 #coach{margin:0;min-height:2.7em;font-size:16px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
 #coach em{font-style:normal;color:var(--steel-dim);font-weight:400}
-.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.row[hidden]{display:none}
 .btn{appearance:none;border:0;border-radius:999px;background:var(--signal);color:var(--ink);
   font:800 17px/1 var(--display);letter-spacing:-.01em;padding:14px 22px;cursor:pointer;flex:1 1 auto;min-width:120px}
 .btn:disabled{opacity:.45;cursor:default}
@@ -173,7 +173,11 @@ footer{display:grid;gap:8px}
     <p id="testVerdict" style="margin:0;font-weight:600;font-size:17px"></p>
     <ul class="rows" id="testRows"></ul>
     <p class="note" id="testNote"></p>
-    <div class="row">
+    <div class="row" id="testPreRow" hidden>
+      <button type="button" class="btn" id="testCamOn" style="background:var(--ink);color:var(--milk)">Turn the camera on and test</button>
+      <button type="button" class="btn quiet" id="testSensOnly">Test motion sensors only</button>
+    </div>
+    <div class="row" id="testDoneRow">
       <button type="button" class="btn quiet" id="testCopy">Copy test results</button>
       <button type="button" class="btn quiet" id="testAgain">Run again</button>
       <button type="button" class="btn" id="testClose" style="background:var(--ink);color:var(--milk)">Done</button>
