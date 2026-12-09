@@ -18,7 +18,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   await p.evaluate(([c, o]) => __dp.simTest(c, o), [cmds, opt]);
   if (out) fs.mkdirSync(out, { recursive: true });
   let shot = 0, last = -9;
-  for (let t = 0; t < 60000; t += 100) {
+  for (let t = 0; t < 100000; t += 100) {
     await p.clock.runFor(100);
     const s = await p.evaluate(() => ({ i: __dp.tst.i, p: __dp.tst.p, n: __dp.tst.res.length, truth: __dp.replay && __dp.replay.truth, coach: document.querySelector('#coach').textContent }));
     if (s.i !== last) { last = s.i; console.log(`t=${(t / 1000).toFixed(1)} step ${s.i}: ${s.coach.slice(0, 90)}`); if (out) await p.screenshot({ path: path.join(out, `step${String(shot++).padStart(2, '0')}.png`) }); }

@@ -118,8 +118,8 @@ function tkRay(x, y, o, f, cx, cy) {
    with their places a third of a second ago under seven candidate figures, and the misfit of each is added up. The best one is used.
    On a real phone the tally is kept between visits, so this is learned once. */
 const TKC = [-.18, -.12, -.06, 0, .06, .12, .18];
-function tkCalLoad() { tkCalReset(); try { const d = JSON.parse(localStorage.getItem('drypour.lens2') || 'null'); if (d && d.J && d.J.length === 7 && d.fk > .5 && d.fk < 1) { TK.J = d.J; TK.Jn = d.Jn; CAMK.fk = d.fk; } } catch (e) {} }
-function tkCalSave() { try { localStorage.setItem('drypour.lens2', JSON.stringify({ J: TK.J.map(v => Math.round(v)), Jn: Math.round(TK.Jn), fk: Math.round(CAMK.fk * 1e4) / 1e4 })); } catch (e) {} }
+function tkCalLoad() { tkCalReset(); try { const d = JSON.parse(localStorage.getItem('drypour.lens3') || 'null'); if (d && d.J && d.J.length === 7 && d.fk > .5 && d.fk < 1) { TK.J = d.J; TK.Jn = d.Jn; CAMK.fk = d.fk; } } catch (e) {} }
+function tkCalSave() { try { localStorage.setItem('drypour.lens3', JSON.stringify({ J: TK.J.map(v => Math.round(v)), Jn: Math.round(TK.Jn), fk: Math.round(CAMK.fk * 1e4) / 1e4 })); } catch (e) {} }
 function tkCalReset() { TK.J = [0, 0, 0, 0, 0, 0, 0]; TK.Jn = 0; TK.fk0 = CAMK.fk0; CAMK.fk = CAMK.fk0; TK.ko = null; }
 function tkCal(o, w, h) {
   // (every candidate is judged on the same patches: those in usable view under all seven. Otherwise a figure that pushes the awkward

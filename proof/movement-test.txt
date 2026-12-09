@@ -8,9 +8,9 @@ Each line is what the test's result sheet showed. The simulated hand wiggles 1 c
   back to the start:  read 1.2 cm out ✓
   10 cm down:  read 10.4 cm, 0.4 off line ✓
   back to the start:  read 1.1 cm out ✓
-  wiggle:  read 9 swings of ±0.9 cm ✓
+  wiggle:  read 12 swings of ±1.0 cm ✓
   VERDICT 7 of 7 checks in range. The camera followed the bench for 100% of the test.
-  learned: bench 19.8 cm, lens 0.731
+  learned: bench 19.5 cm, lens 0.732
 
 == hand moves 10 cm in 3 s   (node tools/movetest.js slow=1)
   10 cm right:  read 8.7 cm, 0.4 off line ✓
@@ -19,9 +19,9 @@ Each line is what the test's result sheet showed. The simulated hand wiggles 1 c
   back to the start:  read 0.5 cm out ✓
   10 cm down:  read 10.1 cm, 0.4 off line ✓
   back to the start:  read 0.7 cm out ✓
-  wiggle:  read 8 swings of ±0.9 cm ✓
+  wiggle:  read 12 swings of ±1.0 cm ✓
   VERDICT 7 of 7 checks in range. The camera followed the bench for 100% of the test.
-  learned: bench 20.2 cm, lens 0.756
+  learned: bench 20.1 cm, lens 0.756
 
 == hand moves only 5 cm when asked for 10 (the test should say so)   (node tools/movetest.js scale=0.5)
   10 cm right:  read 6.1 cm, 0.4 off line ✗
@@ -30,9 +30,9 @@ Each line is what the test's result sheet showed. The simulated hand wiggles 1 c
   back to the start:  read 1.1 cm out ✓
   10 cm down:  read 5.7 cm, 0.4 off line ✗
   back to the start:  read 1.0 cm out ✓
-  wiggle:  read 9 swings of ±0.9 cm ✓
+  wiggle:  read 10 swings of ±1.0 cm ✓
   VERDICT 4 of 7 checks in range. The camera followed the bench for 100% of the test.
-  learned: bench 19.3 cm, lens 0.733
+  learned: bench 19.2 cm, lens 0.733
 
 == as asked, noise seed 2   (node tools/movetest.js seed=2)
   10 cm right:  read 9.8 cm, 0.5 off line ✓
@@ -41,9 +41,9 @@ Each line is what the test's result sheet showed. The simulated hand wiggles 1 c
   back to the start:  read 0.6 cm out ✓
   10 cm down:  read 9.5 cm, 0.5 off line ✓
   back to the start:  read 0.3 cm out ✓
-  wiggle:  read 9 swings of ±0.9 cm ✓
+  wiggle:  read 12 swings of ±1.0 cm ✓
   VERDICT 7 of 7 checks in range. The camera followed the bench for 100% of the test.
-  learned: bench 20.3 cm, lens 0.760
+  learned: bench 20.2 cm, lens 0.762
 
 == as asked, noise seed 3   (node tools/movetest.js seed=3)
   10 cm right:  read 9.9 cm, 0.2 off line ✓
@@ -52,9 +52,9 @@ Each line is what the test's result sheet showed. The simulated hand wiggles 1 c
   back to the start:  read 0.5 cm out ✓
   10 cm down:  read 9.5 cm, 0.2 off line ✓
   back to the start:  read 0.8 cm out ✓
-  wiggle:  read 9 swings of ±0.9 cm ✓
+  wiggle:  read 11 swings of ±0.9 cm ✓
   VERDICT 7 of 7 checks in range. The camera followed the bench for 100% of the test.
-  learned: bench 19.7 cm, lens 0.756
+  learned: bench 19.6 cm, lens 0.756
 
 == as asked, bench 35 cm below instead of 22   (node tools/movetest.js bench=35)
   10 cm right:  read 10.6 cm, 0.4 off line ✓
@@ -63,9 +63,9 @@ Each line is what the test's result sheet showed. The simulated hand wiggles 1 c
   back to the start:  read 1.4 cm out ✓
   10 cm down:  read 10.1 cm, 0.6 off line ✓
   back to the start:  read 1.2 cm out ✓
-  wiggle:  read 9 swings of ±0.9 cm ✓
+  wiggle:  read 10 swings of ±1.0 cm ✓
   VERDICT 7 of 7 checks in range. The camera followed the bench for 100% of the test.
-  learned: bench 33.4 cm, lens 0.768
+  learned: bench 33.3 cm, lens 0.768
 
 == as asked, wall 40 cm ahead   (node tools/movetest.js wall=40)
   10 cm right:  read 11.1 cm, 0.6 off line ✓
@@ -74,9 +74,9 @@ Each line is what the test's result sheet showed. The simulated hand wiggles 1 c
   back to the start:  read 1.1 cm out ✓
   10 cm down:  read 10.4 cm, 0.4 off line ✓
   back to the start:  read 1.0 cm out ✓
-  wiggle:  read 9 swings of ±0.9 cm ✓
+  wiggle:  read 12 swings of ±1.0 cm ✓
   VERDICT 7 of 7 checks in range. The camera followed the bench for 100% of the test.
-  learned: bench 20.0 cm, lens 0.729
+  learned: bench 19.7 cm, lens 0.731
 
 == as asked, phone held nearly flat (tipped 87 degrees)   (node tools/movetest.js tilt=87)
   10 cm right:  read 11.0 cm, 0.2 off line ✓
@@ -85,9 +85,9 @@ Each line is what the test's result sheet showed. The simulated hand wiggles 1 c
   back to the start:  read 0.6 cm out ✓
   10 cm down:  read 9.9 cm, 0.4 off line ✓
   back to the start:  read 0.6 cm out ✓
-  wiggle:  read 9 swings of ±0.9 cm ✓
+  wiggle:  read 11 swings of ±0.9 cm ✓
   VERDICT 7 of 7 checks in range. The camera followed the bench for 100% of the test.
-  learned: bench 20.4 cm, lens 0.720
+  learned: bench 20.2 cm, lens 0.720
 
 == phone nearly flat, noise seed 2   (node tools/movetest.js tilt=87 seed=2)
   10 cm right:  read 9.8 cm, 0.2 off line ✓
@@ -96,9 +96,9 @@ Each line is what the test's result sheet showed. The simulated hand wiggles 1 c
   back to the start:  read 0.9 cm out ✓
   10 cm down:  read 9.2 cm, 0.4 off line ✓
   back to the start:  read 0.4 cm out ✓
-  wiggle:  read 9 swings of ±0.9 cm ✓
+  wiggle:  read 12 swings of ±1.0 cm ✓
   VERDICT 7 of 7 checks in range. The camera followed the bench for 100% of the test.
-  learned: bench 19.9 cm, lens 0.720
+  learned: bench 19.8 cm, lens 0.720
 
 == phone nearly flat, moves take 3 s   (node tools/movetest.js tilt=87 slow=1)
   10 cm right:  read 8.5 cm, 0.4 off line ✓
@@ -107,9 +107,9 @@ Each line is what the test's result sheet showed. The simulated hand wiggles 1 c
   back to the start:  read 0.2 cm out ✓
   10 cm down:  read 10.6 cm, 0.4 off line ✓
   back to the start:  read 0.4 cm out ✓
-  wiggle:  read 8 swings of ±0.9 cm ✓
+  wiggle:  read 12 swings of ±1.0 cm ✓
   VERDICT 7 of 7 checks in range. The camera followed the bench for 100% of the test.
-  learned: bench 19.8 cm, lens 0.720
+  learned: bench 19.7 cm, lens 0.720
 
 == as asked, camera off (motion sensors alone)   (node tools/movetest.js cam=0)
   10 cm right:  read 7.1 cm, 1.1 off line ✓

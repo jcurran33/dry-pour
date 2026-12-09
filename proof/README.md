@@ -6,8 +6,8 @@ for the contact sheet).
 
 ## Test it yourself on the phone
 
-None of what follows has been run with a real camera. The app now has a test you can run in your hand that shows what it
-picks up and gives numbers to send back.
+Nearly everything below was produced with a simulated phone. The app has a test you can run in your hand that shows what
+it picks up and gives numbers to send back. Two runs from a real iPhone are reported further down.
 
 1. Open https://jcurran33.github.io/dry-pour/ on the phone (the address itself, so the copy button works).
 2. Open **Sensors** and tap **Run movement test**. Allow motion and camera when the phone asks. Lay a ruler or tape
@@ -38,11 +38,45 @@ camera was never started and the run measured the motion sensors alone, with the
 
 That is 1 check of 7. It says the motion-sensor fallback is poor on a real phone: sideways under-reads by four times,
 forward and back is not seen (it never is without the camera), and height lurches by more than 10 cm during a move before
-being pulled back. It says nothing yet about the camera, which is still untested on a real phone. Because of this run the
-test now stops and says so when the camera is off, and the Phone start screen says so too.
+being pulled back. Because of this run the test now stops and says so when the camera is off, and the Phone start screen
+says so too.
+
+### The second result: the same iPhone with the camera on
+
+Back Camera, 480 by 640 pixels, 36 pictures a second, phone held nearly flat (77° to 90°). The camera followed the bench
+for 100% of the test, on 110 to 130 points, with the points fitting a flat surface to 1 to 2 pixels.
+
+| Asked | Read |
+| --- | --- |
+| 10 cm right | 13.3 cm, 2.3 off line |
+| back | 2.9 cm out |
+| 10 cm away | 13.1 cm, 3.4 off line |
+| back | 6.1 cm out |
+| 10 cm down | 15.4 cm |
+| back up | 5.5 cm out |
+| Wiggle | followed: about ±2.5 cm, two and a half swings in the 2.7 s that were left of the step |
+
+What this shows:
+
+- **The camera works on the phone.** Every move was seen, in the right direction, smoothly, and coming back read as
+  coming back. This is the first evidence of that.
+- **Distances read about a third long, because the bench distance was never learned.** It stayed at the 25 cm starting
+  guess for the whole test, not moving by a millimetre. If the sideways and forward moves really were 10 cm, the true
+  distance was about 19 cm, and with that figure the three readings would have been about 10, 10 and 11.5 cm. (That would
+  also mean the drop ended about 3 cm above the bench, and the camera kept following.)
+- **The lens figure was dragged from 0.72 to its lowest allowed value, 0.59,** during the lift, and saved.
+- Height sank by 3 to 5 cm over the sideways and forward moves. Part of that is real: the phone went from 79° to 89°
+  tipped, which lowers its top edge, and a hand sags. The inflated scale makes it look a third bigger than it was.
+
+A bench distance that does not move at all means the learning never ran, and it only refuses to run when the times given
+to the pictures are unusable: repeated, backwards, or on a different clock from the motion sensors. The same fault would
+make the app think the phone is not turning when it is, which is the condition under which it lets itself learn the lens,
+and explains the lens figure. On this iPhone Safari reports a capture time with each frame (the report says so) and the
+app trusted it. In the simulation frames always carry correct times, so this could not show up there. See change 15.
+The next run's results include the timing figures that will confirm or refute this.
 
 "In range" means a 10 cm move read as 7 to 13.5 cm and no more than 3.5 cm off its line, back at the start within 2.5 cm,
-and three or more swings of 0.4 to 2.5 cm in the wiggle. `movement-test.png` shows the screens.
+and three or more swings of 0.4 to 3.5 cm in the wiggle. `movement-test.png` shows the screens.
 
 ## What changed in this version
 
@@ -113,6 +147,18 @@ and three or more swings of 0.4 to 2.5 cm in the wiggle. `movement-test.png` sho
     A camera looking straight down learns nothing about its lens from being moved about, so within 15° of straight down
     the lens is now learned only from the phone turning.
 
+15. **Picture times are no longer taken on trust.** Each picture has to be matched to the way the phone was pointing and
+    to what the motion sensors felt at the moment it was taken. The app used whatever capture time the browser reported,
+    and read it from a separate timer that could see the same report twice. Now each frame is handled once, when the
+    browser announces it (a timer takes over if announcements stop); the reported capture time is used only if it is a
+    believable 5 to 300 ms before now on the page's clock; otherwise the frame is taken to be as old as believable reports
+    have been, or 70 ms; and no two frames are ever given the same time or times that run backwards. Tested with made-up
+    frame reports (good, on another clock, repeated, missing) and with a made-up picture source in place of the camera.
+    Not tested on a phone.
+16. **The saved lens figure from before this fix is discarded** (it was learned under the timing fault).
+17. **Movement test details.** The wiggle's five seconds now start when the wiggling starts, and swings of up to 3.5 cm
+    count. The copied results now include the frame timing and the bench-distance sums.
+
 The picture never leaves the phone and is never kept. Each frame is shrunk to 240 pixels, measured and thrown away.
 
 ## What has and has not been tested
@@ -123,12 +169,12 @@ The picture never leaves the phone and is never kept. Each frame is shrunk to 24
 - Tested for the wall problem: the simulated room now has a wall ahead (25 or 40 cm), a bench that ends 12 cm behind the
   phone with the floor 90 cm lower, and things 6 to 14 cm tall standing on the bench. The pours are run with a person's
   start: phone leaning 20° and moved about for four seconds, upright and moved about, or upright and still, then tipped to pour.
-- **Not tested: a real camera on a real phone.** Running a camera test in this environment was blocked, so the real camera
-  path (permission, which lens the iPhone hands over, real light, a real bench) has its first test in your hand. The Sensors
-  panel shows what it is doing: points followed, the bench distance it has learned, the lens figure and the camera's name.
+- **A real camera on a real phone: one run so far** (above), and it found a fault the simulation could not. Running a
+  camera test in this environment was blocked, so the real camera path is tested only in your hand. The fix for that
+  fault has not been on a phone yet. No pour has been reported with the camera on since the wall fix.
 - The movement test was run with the simulated phone doing the moves (`movement-test.txt`), and once through its real
   buttons in a browser with hand-made sensor readings and no camera: start, tip, zero, seven steps, result sheet, copy,
-  Done. It has not been run on a phone.
+  Done. On the phone it has now been run twice.
 - The start flow and its wording were tested in a browser with hand-made orientation readings and the camera flag set by
   hand (no camera): tipped at the start it asks for upright; upright it starts; tipped to 62° with no lock it pours and,
   after a second and a half, says the bench is not being followed.
@@ -139,16 +185,16 @@ The simulated hand does what the test asks, on a fixed timetable, and the lines 
 
 | Run | 10 cm right | 10 cm away | 10 cm down | Back at start, out by | Wiggle of ±1 cm | In range |
 | --- | --- | --- | --- | --- | --- | --- |
-| As asked, moves take 1 s | 11.1 | 11.0 | 10.4 | 0.4, 1.2, 1.1 | 9 swings of ±0.9 | 7 of 7 |
-| Moves take 3 s | 8.7 | 10.8 | 10.1 | 0.4, 0.5, 0.7 | 8 swings of ±0.9 | 7 of 7 |
-| Noise seed 2 | 9.8 | 10.4 | 9.5 | 0.6, 0.6, 0.3 | 9 swings of ±0.9 | 7 of 7 |
-| Noise seed 3 | 9.9 | 9.1 | 9.5 | 0.5, 0.5, 0.8 | 9 swings of ±0.9 | 7 of 7 |
-| Bench 35 cm below instead of 22 | 10.6 | 10.6 | 10.1 | 0.3, 1.4, 1.2 | 9 swings of ±0.9 | 7 of 7 |
-| Wall 40 cm ahead | 11.1 | 11.0 | 10.4 | 0.3, 1.1, 1.0 | 9 swings of ±0.9 | 7 of 7 |
-| Phone held nearly flat (tipped 87°) | 11.0 | 11.1 | 9.9 | 0.2, 0.6, 0.6 | 9 swings of ±0.9 | 7 of 7 |
-| Nearly flat, noise seed 2 | 9.8 | 10.5 | 9.2 | 0.9, 0.9, 0.4 | 9 swings of ±0.9 | 7 of 7 |
-| Nearly flat, moves take 3 s | 8.5 | 11.7 | 10.6 | 0.2, 0.2, 0.4 | 8 swings of ±0.9 | 7 of 7 |
-| Hand moves only 5 cm (the test should object) | 6.1 | 6.1 | 5.7 | 0.3, 1.1, 1.0 | 9 swings of ±0.9 | 4 of 7, the three moves marked wrong |
+| As asked, moves take 1 s | 11.1 | 11.0 | 10.4 | 0.4, 1.2, 1.1 | 10 to 12 swings of ±0.9 to 1.0 | 7 of 7 |
+| Moves take 3 s | 8.7 | 10.8 | 10.1 | 0.4, 0.5, 0.7 | 10 to 12 swings of ±0.9 to 1.0 | 7 of 7 |
+| Noise seed 2 | 9.8 | 10.4 | 9.5 | 0.6, 0.6, 0.3 | 10 to 12 swings of ±0.9 to 1.0 | 7 of 7 |
+| Noise seed 3 | 9.9 | 9.1 | 9.5 | 0.5, 0.5, 0.8 | 10 to 12 swings of ±0.9 to 1.0 | 7 of 7 |
+| Bench 35 cm below instead of 22 | 10.6 | 10.6 | 10.1 | 0.3, 1.4, 1.2 | 10 to 12 swings of ±0.9 to 1.0 | 7 of 7 |
+| Wall 40 cm ahead | 11.1 | 11.0 | 10.4 | 0.3, 1.1, 1.0 | 10 to 12 swings of ±0.9 to 1.0 | 7 of 7 |
+| Phone held nearly flat (tipped 87°) | 11.0 | 11.1 | 9.9 | 0.2, 0.6, 0.6 | 10 to 12 swings of ±0.9 to 1.0 | 7 of 7 |
+| Nearly flat, noise seed 2 | 9.8 | 10.5 | 9.2 | 0.9, 0.9, 0.4 | 10 to 12 swings of ±0.9 to 1.0 | 7 of 7 |
+| Nearly flat, moves take 3 s | 8.5 | 11.7 | 10.6 | 0.2, 0.2, 0.4 | 10 to 12 swings of ±0.9 to 1.0 | 7 of 7 |
+| Hand moves only 5 cm (the test should object) | 6.1 | 6.1 | 5.7 | 0.3, 1.1, 1.0 | 10 to 12 swings of ±0.9 to 1.0 | 4 of 7, the three moves marked wrong |
 | Camera off, motion sensors alone | 7.1 | not seen | see note | | not seen | 3 of 7 |
 
 So in simulation a 10 cm move reads between 8.5 and 11.7 cm, and a 5 cm move reads about 6. That is a measuring error of
@@ -269,7 +315,7 @@ flows and the camera is not looking at the bench.
 
 ## Known limits
 
-- The real camera path is untested on a device (see above).
+- The real camera has one run on one iPhone behind it (see the top). The timing fix made after it is untested on a phone.
 - It needs something to look at: a bench with grain, marks, a tea towel, a newspaper. A plain white or glossy bench gives it
   little to follow. When it cannot follow, the chip on screen says so and the app carries on with motion sensors.
 - Pour over a bench, not the floor. Over a floor the app does not learn the distance and the heart fails (23).

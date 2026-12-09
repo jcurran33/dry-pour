@@ -171,7 +171,7 @@ function start(saved) {
   if (window.ResizeObserver) new ResizeObserver(layout).observe($('#stage'));
   refreshUI(); requestAnimationFrame(frame);
 }
-window.__dp = { PRM, ST, SF, tip, cfg, mo, cam, TK, scl, fus, CAMK, startCamera, stopCamera, startReplay, simTest, tst, testReport, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
+window.__dp = { PRM, ST, SF, tip, cfg, mo, cam, TK, scl, fus, CAMK, clk, camLoop, frameTime, clkReset, ohist, startCamera, stopCamera, startReplay, simTest, tst, testReport, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
   setPattern(p) { pattern = p; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === p)); stopAll(); refreshUI(); },
   get score() { return lastScore; },
   hash: hashD,
