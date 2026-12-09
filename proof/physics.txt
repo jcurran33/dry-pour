@@ -1,22 +1,21 @@
-samples with milk flowing: 176
-   3.3e-1 %  max difference  cup level: volume of the liquid from its depth
+samples with milk flowing: 167
+   3.4e-1 %  max difference  cup level: volume of the liquid from its depth
    0.0e+0 %  max difference  cup level: surface radius from depth
   8.3e-14 %  max difference  milk conserved: cup + jug
    3.9e-1 %  max difference  weir: head from tilt and milk left
-  1.8e-14 %  max difference  weir: flow = K head^2.5
-  5.2e-14 %  max difference  fall: speed gained (energy)
+  2.2e-14 %  max difference  weir: flow = K head^2.5
+  3.6e-14 %  max difference  fall: speed gained (energy)
    0.0e+0 %  max difference  fall: forward throw = horizontal speed x time of flight
-  4.4e-14 %  max difference  stream thins by continuity: Q = pi r^2 v
+  4.3e-14 %  max difference  stream thins by continuity: Q = pi r^2 v
    0.0e+0 %  max difference  Froude number at entry
-  2.8e-14 %  max difference  share of the stream that floats
+  2.4e-14 %  max difference  share of the stream that floats
 
  t(s) tilt  jug(ml) flow(ml/s) fall(cm) entry(cm/s) stream dia(mm) Froude floats  depth(cm) cup%
-       2       55      225      8.8     11.3      149      2.7     27.4     0.01     2.09       28
-       3       56      215      8.8     11.0      147      2.7     26.9     0.01     2.30       33
-       4       59      204     11.4     10.6      144      3.2     24.7     0.01     2.54       40
-       5       61      191     10.1     10.4      143      3.0     25.1     0.01     2.80       47
-       6       62      181      8.3     10.3      142      2.7     26.3     0.01     2.98       52
-       7       68      164     17.9      0.6       36      7.3      4.1     0.94     3.29       62
-       8       72      145     17.7      0.4       30      7.8      3.3     0.97     3.62       72
-       9       77      127     18.7      0.4       31      7.9      3.4     0.97     3.94       82
-      10       75      111      7.3      6.3      111      2.9     20.0     0.02     4.21       91
+       2       55      224      8.8     11.3      149      2.7     27.4     0.01     2.10       28
+       3       57      214      9.4     11.0      147      2.8     26.5     0.01     2.33       34
+       4       59      202     11.3     10.5      144      3.1     24.7     0.01     2.57       40
+       5       61      188      9.2     10.2      142      2.9     25.5     0.01     2.84       48
+       6       63      179     10.5      6.9      117      3.4     19.4     0.03     3.02       53
+       7       69      158     15.2      0.5       33      7.0      3.8     0.95     3.40       65
+       8       73      138     15.5      0.7       38      6.7      4.4     0.91     3.75       76
+       9       78      119     16.1      0.6       35      7.1      4.0     0.94     4.08       87

@@ -102,7 +102,7 @@ function startReplay(cmds, opt, label) {
   stopAll(); $('#sheet').hidden = true; modeBefore = mode; mode = 'tilt'; listen();
   mo.sgnAcc = 0; mo.sgn = 1; mo.a = 0; mo.b = 90; mo.g = 0; mo.gyro = 0;
   if (cam.on && !cam.sim) stopCamera();
-  replay = makeVPhone(cmds, opt); replay.label = label || 'Replay'; ohist.length = 0; if (opt && opt.cam) { cam.sim = cam.on = true; cam.ok = false; cam.seen = -9; cam.u0 = null; tkReset(); if (!opt.cam.keep) { tkCalReset(); tkTurnReset(); } sclReset(); } newCup(); state = 'ready'; uprightT = 0; refreshUI();
+  replay = makeVPhone(cmds, opt); replay.label = label || 'Replay'; ohist.length = 0; if (opt && opt.cam) { if (!opt.cam.keep) { cam.late = cam.lateT = 0; cam.lateN = 0; } cam.slew = false; cam.sim = cam.on = true; cam.ok = false; cam.seen = -9; cam.u0 = null; tkReset(); if (!opt.cam.keep) { tkCalReset(); tkTurnReset(); } sclReset(); } newCup(); state = 'ready'; uprightT = 0; refreshUI();
 }
 $('#watch').addEventListener('click', () => { const p = POURS[pattern]; if (p) startReplay(p.cmds, p.opt, 'Claude\'s pour'); });
 $('#again').addEventListener('click', () => { $('#sheet').hidden = true; stopAll(); refreshUI(); go.click(); });
@@ -127,17 +127,22 @@ $('#copyLog').addEventListener('click', async () => {
   catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
 });
 $('#copyCam').addEventListener('click', async () => {
-  const txt = JSON.stringify({ v: 5, what: 'camera report', ua: navigator.userAgent, video: [cam.vw, cam.vh], label: cam.label || '', turn: [TK.scr, TK.off], turnTest: TK.Ja.map(v => Math.round(v)).concat(Math.round(TK.Jan)), fps: cam.fps, stamp: cam.cap, pictures: cam.frames, err: cam.err, lens: Math.round(CAMK.fk * 1000) / 1000, bench: Math.round(cam.H * 10) / 10, lateness: SLAG[scl.lag], sgn: mo.sgn, hz: Math.round(mo.hz),
-    cols: 't_s,state,tilt,beta,gyro,points,agree,misfit_px,restarts,run,ok,live,Q', rows: cam.log });
+  const txt = JSON.stringify({ v: 6, what: 'camera report', ua: navigator.userAgent, video: [cam.vw, cam.vh], label: cam.label || '', turn: [TK.scr, TK.off], turnTest: TK.Ja.map(v => Math.round(v)).concat(Math.round(TK.Jan)), fps: cam.fps, stamp: cam.cap, pictures: cam.frames, err: cam.err, lens: Math.round(CAMK.fk * 1000) / 1000, bench: Math.round(cam.H * 10) / 10, lateness: SLAG[scl.lag], sgn: mo.sgn, hz: Math.round(mo.hz),
+    asked_fps: cam.fpsAsk || 'ok', settings: cam.set, clock: { frames: clk.n, stamped: clk.capN, stamp_used: clk.capOk, stamp_age_ms: clk.lat == null ? null : Math.round(clk.lat), gap_ms: Math.round(clk.gap), retimed: clk.fix },
+    age: { taken_off_ms: Math.round((cam.lateT || 0) * 1000), changes: cam.lateN || 0, misfit_by_age: TK.lateFit }, scale: { resets: scl.resets, too_fast: scl.fast, sxx: Math.round(scl.Sxx * 1e4) / 1e4 },
+    cols: 't_s,state,tilt,beta,gyro,points,agree,misfit_px,restarts,run,ok,live,Q,spout_x,spout_y,spout_z,cam_x,cam_y,cam_z,sens_x,sens_y,sens_z,height_ratio,bench_cm,age_ms', rows: cam.log });
   try { await navigator.clipboard.writeText(txt); $('#sensNote').textContent = 'Copied the camera report (' + cam.log.length + ' lines of numbers, no pictures). Paste it into the chat with Claude.'; }
   catch (e) { $('#sensNote').textContent = 'Copy was blocked by the browser. Open the page at its own address and try again.'; }
 });
 let sensT = 0, camLogT = 0;
-// twice a second while the real camera is on: what it could see and whether it was following (numbers only; kept for the last minute)
+// while the real camera is on, five times a second during a pour and twice a second otherwise: what it could see, whether it was following, and where
+// the app put the spout, next to what the camera alone and the motion sensors alone said (numbers only; kept for about the last minute and a half)
 function camLog(now) {
-  if (!cam.on || cam.sim || now - camLogT < 500) return; camLogT = now;
-  cam.log.push([Math.round(now / 100) / 10, state[0], Math.round(readTilt()), Math.round(mo.b), Math.round(mo.gyro), TK.pts.length, TK.n, Math.round(TK.rms * 10) / 10, TK.maps, cam.run, cam.ok ? 1 : 0, camLive() ? 1 : 0, Math.round(ST.Q)]);
-  if (cam.log.length > 120) cam.log.shift();
+  if (!cam.on || cam.sim || now - camLogT < (state === 'pouring' ? 200 : 500)) return; camLogT = now;
+  const r1 = v => Math.round(v * 10) / 10, c = cam.ref ? cam.p.map((v, i) => r1(v - cam.ref[i])) : [null, null, null], s = mo.raw0 && fus.r ? fus.r.map((v, i) => r1(v - mo.raw0[i])) : [null, null, null];
+  cam.log.push([Math.round(now / 100) / 10, state[0], Math.round(readTilt()), Math.round(mo.b), Math.round(mo.gyro), TK.pts.length, TK.n, Math.round(TK.rms * 10) / 10, TK.maps, cam.run, cam.ok ? 1 : 0, camLive() ? 1 : 0, Math.round(ST.Q),
+    r1(tip.x), r1(tip.y), r1(tip.z), c[0], c[1], c[2], s[0], s[1], s[2], Math.round((TK.A || 1) * 1000) / 1000, r1(cam.H), Math.round((cam.late || 0) * 1000)]);
+  if (cam.log.length > 400) cam.log.shift();
 }
 function sensPanel(now) {
   if (sens.hidden || now - sensT < 150) return; sensT = now;
@@ -171,7 +176,7 @@ function start(saved) {
   if (window.ResizeObserver) new ResizeObserver(layout).observe($('#stage'));
   refreshUI(); requestAnimationFrame(frame);
 }
-window.__dp = { PRM, ST, SF, tip, cfg, mo, cam, TK, scl, fus, CAMK, clk, camLoop, frameTime, clkReset, ohist, startCamera, stopCamera, startReplay, simTest, tst, testReport, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
+window.__dp = { camLog, PRM, ST, SF, tip, cfg, mo, cam, TK, scl, fus, CAMK, clk, camLoop, frameTime, clkReset, ohist, startCamera, stopCamera, startReplay, simTest, tst, testReport, makeVPhone, scorePour, get replay() { return replay; }, get state() { return state; }, get D() { return D; }, ND,
   setPattern(p) { pattern = p; document.querySelectorAll('#patterns button').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === p)); stopAll(); refreshUI(); },
   get score() { return lastScore; },
   hash: hashD,

@@ -6,7 +6,7 @@
    slide together (the phone moved sideways or forward) or spread and shrink about the point under the camera (it moved down or up).
    Fitting that to all the patches gives the phone's movement in three directions as a fraction of its starting height.
    Patches that disagree with the rest (things standing up off the surface, anything moving) are dropped. */
-const TK = { f: 0, prev: null, pts: [], map: false, z: [1, 0], b: [0, 0], Z0: [1, 0], B0: [0, 0], A: 1, Bt: [0, 0], rot: 0, n: 0, rms: 0, frames: 0, maps: 0, ang: 0, zl: null, bl: null, ko: null, kn: 0, kz: null, kb: null, J: [0, 0, 0, 0, 0, 0, 0], Jn: 0, fk0: 0, scr: 0, off: 0, Ja: [0, 0, 0, 0], Jan: 0, po: null, swap: false, blk: [], mf: 0, tn: 1, prov: 0 };
+const TK = { f: 0, prev: null, pts: [], map: false, z: [1, 0], b: [0, 0], Z0: [1, 0], B0: [0, 0], A: 1, Bt: [0, 0], rot: 0, n: 0, rms: 0, frames: 0, maps: 0, ang: 0, zl: null, bl: null, ko: null, kn: 0, kz: null, kb: null, J: [0, 0, 0, 0, 0, 0, 0], Jn: 0, fk0: 0, scr: 0, off: 0, Ja: [0, 0, 0, 0], Jan: 0, Jl: [0, 0, 0, 0, 0], Jln: 0, lateFit: null, alt: null, palt: null, po: null, swap: false, blk: [], mf: 0, tn: 1, prov: 0 };
 function tkReset() { TK.prev = null; TK.pts = []; TK.map = false; TK.z = [1, 0]; TK.b = [0, 0]; TK.Z0 = [1, 0]; TK.B0 = [0, 0]; TK.A = 1; TK.Bt = [0, 0]; TK.rot = 0; TK.n = 0; TK.frames = 0; TK.maps = 0; TK.zl = TK.bl = null; TK.ko = null; TK.po = null; TK.swap = false; TK.blk = []; TK.prov = 0; TK.mf = 0; }
 function tkPyr(g, w, h) {
   const L = [{ d: g, w, h }];
@@ -78,7 +78,7 @@ const tkScr = (a, dx, dy) => a === 90 ? [-dy, dx] : a === 270 ? [dy, -dx] : a ==
 /* Which way up do the pictures arrive? Browsers turn the camera's picture to suit the screen, and not all in the same way. It can be
    checked: when the phone turns, the gyroscope says exactly how everything in the picture should shift. That shift is predicted for
    each of the four possible ways up and compared with how the patches really moved. The way that keeps predicting best is the truth. */
-function tkTurnReset() { TK.off = 0; TK.Ja = [0, 0, 0, 0]; TK.Jan = 0; TK.scr = 0; TK.ang = 0; }
+function tkTurnReset() { TK.off = 0; TK.Ja = [0, 0, 0, 0]; TK.Jan = 0; TK.scr = 0; TK.ang = 0; TK.Jl = [0, 0, 0, 0, 0]; TK.Jln = 0; TK.lateFit = null; TK.alt = TK.palt = null; }
 function tkVote(x0, y0, x1, y1, po, o, f, cx, cy) {
   const sx = (x0 - cx) / f, sy = -(y0 - cy) / f;
   for (let k = 0; k < 4; k++) { const a = (TK.scr + 90 * k) % 360, d = tkDir(a, sx, sy);
@@ -87,6 +87,31 @@ function tkVote(x0, y0, x1, y1, po, o, f, cx, cy) {
     if (ez > .1) { const s = tkScr(a, (w0 * o.X[0] + w1 * o.X[1] + w2 * o.X[2]) / ez, (w0 * o.Y[0] + w1 * o.Y[1] + w2 * o.Y[2]) / ez), ux = cx + s[0] * f - x1, uy = cy - s[1] * f - y1; e2 = Math.min(400, ux * ux + uy * uy); }
     TK.Ja[k] += e2; }
   TK.Jan++;
+}
+/* How old are the pictures? The same test answers it. If a picture is matched to the way the phone was pointing a few hundredths
+   of a second too early or too late, the predicted shift is wrong whenever the phone is speeding up or slowing its turn. So the
+   prediction is also made for a few other ages, the misfit of each is added up, and the age the pictures are taken to have is
+   moved towards the one that fits best. (On an iPhone the browser's own figure turned out to be when the frame arrived, not when
+   it was taken.) */
+const TLATE = [-.09, -.06, -.03, 0, .03];
+function tkLate(x0, y0, x1, y1, f, cx, cy) {
+  const sx = (x0 - cx) / f, sy = -(y0 - cy) / f, a = TK.ang, d = tkDir(a, sx, sy);
+  for (let k = 0; k < TLATE.length; k++) { const po = TK.palt[k], o = TK.alt[k];
+    const w0 = po.X[0] * d[0] + po.Y[0] * d[1] - po.Zc[0], w1 = po.X[1] * d[0] + po.Y[1] * d[1] - po.Zc[1], w2 = po.X[2] * d[0] + po.Y[2] * d[1] - po.Zc[2];
+    const ez = -(w0 * o.Zc[0] + w1 * o.Zc[1] + w2 * o.Zc[2]); let e2 = 100;
+    if (ez > .1) { const s = tkScr(a, (w0 * o.X[0] + w1 * o.X[1] + w2 * o.X[2]) / ez, (w0 * o.Y[0] + w1 * o.Y[1] + w2 * o.Y[2]) / ez), ux = cx + s[0] * f - x1, uy = cy - s[1] * f - y1; e2 = Math.min(100, ux * ux + uy * uy); }
+    TK.Jl[k] += e2; }
+  TK.Jln++;
+}
+function tkLateFit() {
+  if (TK.Jln < 2000 || fus.xA) return;
+  const J = TK.Jl; let m = 0; for (let k = 1; k < J.length; k++) if (J[k] < J[m]) m = k;
+  let d = TLATE[m]; if (m > 0 && m < J.length - 1) { const a = J[m - 1], b = J[m], c = J[m + 1], cv = a - 2 * b + c; if (cv > 1e-9) d += .03 * .5 * (a - c) / cv; }
+  TK.lateFit = J.map(v => Math.round(v / TK.Jln * 100) / 100);
+  // Only act on a clear answer: at least 25 ms away, and fitting 1% better than the present age. In simulation the tracking is no worse for being
+  // 30 ms out either way and this measure reads about 12 ms long, so smaller differences are left alone. camSight decides when the change is taken up.
+  if (Math.abs(d) >= .025 && J[m] < J[3] * .99) { cam.lateT = clamp((cam.lateT || 0) - (m > 0 && m < J.length - 1 ? .7 : 1) * d, -.07, .2); cam.lateN = (cam.lateN || 0) + 1; }
+  TK.Jl = TLATE.map(() => 0); TK.Jln = 0;
 }
 function tkTurn() {
   if (TK.Jan < 300) return;
@@ -164,8 +189,8 @@ function tkFrame(g, w, h, o) {
       let g0x = 0, g0y = 0; const x0 = p.x, y0 = p.y;
       if (p.n) { const qx = z0[0] * p.n[0] - z0[1] * p.n[1] + b0[0] - b1[0], qy = z0[1] * p.n[0] + z0[0] * p.n[1] + b0[1] - b1[1], e = tkPix(o, (qx * z1[0] + qy * z1[1]) / m1, (qy * z1[0] - qx * z1[1]) / m1, f, cx, cy);
         if (e) { g0x = Math.max(-48, Math.min(48, e[0] - p.x)); g0y = Math.max(-48, Math.min(48, e[1] - p.y)); } }
-      const r = tkLK(TK.prev, P, p.x, p.y, g0x, g0y); if (r && r[2] < 16 && r[0] > 8 && r[1] > 8 && r[0] < w - 9 && r[1] < h - 9) { p.x = r[0]; p.y = r[1]; keep.push(p); if (vote && nvt < 40) { nvt++; tkVote(x0, y0, r[0], r[1], po, o, f, cx, cy); } } }
-    TK.pts = keep; if (nvt) tkTurn();
+      const r = tkLK(TK.prev, P, p.x, p.y, g0x, g0y); if (r && r[2] < 16 && r[0] > 8 && r[1] > 8 && r[0] < w - 9 && r[1] < h - 9) { p.x = r[0]; p.y = r[1]; keep.push(p); if (vote && nvt < 40) { nvt++; tkVote(x0, y0, r[0], r[1], po, o, f, cx, cy); if (TK.alt && TK.palt) tkLate(x0, y0, r[0], r[1], f, cx, cy); } } }
+    TK.pts = keep; if (nvt) { tkTurn(); tkLateFit(); }
   } else TK.pts = [];
   // each patch as a direction in the world, then as the spot where it meets a level surface one unit below the camera
   let nv = 0;
@@ -242,6 +267,6 @@ function tkFrame(g, w, h, o) {
   const Zt = [TK.Z0[0] * TK.z[0] - TK.Z0[1] * TK.z[1], TK.Z0[1] * TK.z[0] + TK.Z0[0] * TK.z[1]];
   TK.A = Math.hypot(Zt[0], Zt[1]); TK.rot = Math.atan2(Zt[1], Zt[0]); TK.Bt = [TK.B0[0] + TK.Z0[0] * TK.b[0] - TK.Z0[1] * TK.b[1], TK.B0[1] + TK.Z0[1] * TK.b[0] + TK.Z0[0] * TK.b[1]];
   if (TK.frames % 3 === 1 || TK.pts.length < 50) tkDetect(P, TK.pts, 130);
-  TK.prev = P; TK.po = o;
+  TK.prev = P; TK.po = o; TK.palt = TK.alt;
   return !TK.swap && TK.map && TK.n >= 8;
 }

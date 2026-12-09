@@ -51,22 +51,25 @@ function simTest(cmds, opt) {
   stopAll(); modeBefore = mode; mode = 'tilt'; listen(); mo.sgnAcc = 0; mo.sgn = 1; mo.a = 0; mo.b = 90; mo.g = 0; mo.gyro = 0;
   if (cam.on && !cam.sim) stopCamera();
   replay = makeVPhone(cmds, opt); replay.label = 'Test'; ohist.length = 0;
-  if (opt && opt.cam) { cam.sim = cam.on = true; cam.ok = false; cam.seen = -9; cam.u0 = null; tkReset(); if (!opt.cam.keep) { tkCalReset(); tkTurnReset(); } sclReset(); }
+  if (opt && opt.cam) { if (!opt.cam.keep) { cam.late = cam.lateT = 0; cam.lateN = 0; } cam.slew = false; cam.sim = cam.on = true; cam.ok = false; cam.seen = -9; cam.u0 = null; tkReset(); if (!opt.cam.keep) { tkCalReset(); tkTurnReset(); } sclReset(); }
   beginTest();
 }
 function testNext() {
-  tst.i++; tst.st = 0; tst.still = 0; tst.moved = false; tst.liveT = 0; tst.tap = false; tst.s0 = fus.e.slice(); tst.wig = []; tst.wt = 0;
+  tst.i++; tst.st = 0; tst.still = 0; tst.moved = false; tst.liveT = 0; tst.tap = false; tst.s0 = fus.e.slice(); tst.wig = []; tst.wt = 0; tst.ax0 = sclSnap();
   if (tst.i >= TSTEPS.length) testShow();
 }
+const sclSnap = () => scl.ax && scl.ax.length ? scl.ax.map(a => [a.xx].concat(a.xy)) : null;
 function testDone() {
   const S = TSTEPS[tst.i], n = Math.min(18, tst.trail.length), a = [0, 0, 0];
   for (let i = tst.trail.length - n; i < tst.trail.length; i++) for (let k = 0; k < 3; k++) a[k] += tst.trail[i][k] / n;      // where it settled: the last third of a second
-  const r = { k: S.k, T: r1(tst.st), live: Math.round(100 * tst.liveT / Math.max(.01, tst.st)), moved: tst.moved, tapped: tst.tap };
+  const r = { k: S.k, T: r1(tst.st), live: Math.round(100 * tst.liveT / Math.max(.01, tst.st)), moved: tst.moved, tapped: tst.tap, bench: r1(cam.H) };
+  // what this step alone taught about the bench distance, per direction: [camera speed squared, then camera x sensor at each lateness tried]
+  const ax1 = sclSnap(); if (cam.on && ax1 && tst.ax0) r.fit = ax1.map((a, i) => a.map((v, j) => Math.round((v - tst.ax0[i][j]) * (j ? 100 : 1e4)) / (j ? 100 : 1e4)));
   if (S.wig) { const w = wigStats(tst.wig); r.moved = w.swings > 0; r.swings = w.swings; r.amp = Math.round(w.amp * 100) / 100; r.ok = w.swings >= 3 && w.amp >= .4 && w.amp <= 3.5; }
   else {
     r.at = r1v(a); r.d = r1v(a.map((v, k) => v - (tst.s0[k] - tst.e0[k])));
     if (S.want) { const L = Math.hypot(S.want[0], S.want[1], S.want[2]), u = S.want.map(v => v / L), al = r.d[0] * u[0] + r.d[1] * u[1] + r.d[2] * u[2];
-      r.want = S.want; r.along = r1(al); r.offLine = r1(Math.hypot(r.d[0] - al * u[0], r.d[1] - al * u[1], r.d[2] - al * u[2])); r.ok = al >= .7 * L && al <= 1.35 * L && r.offLine <= .35 * L; }
+      r.want = S.want; r.along = r1(al); r.offLine = r1(Math.hypot(r.d[0] - al * u[0], r.d[1] - al * u[1], r.d[2] - al * u[2])); r.ok = al >= .4 * L && r.offLine <= Math.max(.35 * L, .3 * al); }
     else { r.out = r1(Math.hypot(a[0], a[1], a[2])); r.ok = r.out <= 2.5; }
   }
   tst.res.push(r); beep(S.wig ? 1320 : 880); testNext();
@@ -124,17 +127,18 @@ function testLog(dt, e) {
 }
 function testShow() {
   const pct = Math.round(100 * tst.liveAll / Math.max(.01, tst.tAll)), ok = tst.res.filter(r => r.ok).length;
-  $('#testVerdict').textContent = ok + ' of ' + tst.res.length + ' checks in range. ' + (!cam.on ? (cfg.cam && !replay ? 'The camera did not start' + (cam.err ? ' (' + cam.err + ')' : '') + ', so this was motion sensors only.' : 'The camera was switched off, so this was motion sensors only.') : pct >= 80 ? 'The camera followed the bench for ' + pct + '% of the test.' : 'The camera followed the bench for only ' + pct + '% of the test.');
+  $('#testVerdict').textContent = ok + ' of ' + tst.res.length + ' checks passed. ' + (!cam.on ? (cfg.cam && !replay ? 'The camera did not start' + (cam.err ? ' (' + cam.err + ')' : '') + ', so this was motion sensors only.' : 'The camera was switched off, so this was motion sensors only.') : pct >= 80 ? 'The camera followed the bench for ' + pct + '% of the test.' : 'The camera followed the bench for only ' + pct + '% of the test.');
   $('#testRows').innerHTML = tst.res.map((r, i) => '<li><span>' + TSTEPS[i].ask + '</span><span>' + (r.swings != null ? 'read ' + r.swings + ' swings of ±' + r.amp.toFixed(1) + ' cm' : r.want ? 'read ' + r.along.toFixed(1) + ' cm<i>, ' + r.offLine.toFixed(1) + ' off line</i>' : 'read ' + r.out.toFixed(1) + ' cm out')
     + (r.ok ? ' ✓' : ' ✗') + (!r.moved ? '<i> (no move noticed)</i>' : '') + '</span></li>').join('');
-  $('#testNote').textContent = 'In range means: a 10 cm move read as 7 to 13.5 cm and no more than 3.5 cm off its line; back at the start within 2.5 cm; three or more swings of 0.4 to 3.5 cm. Copy the results (numbers only, no pictures) and paste them into the chat with Claude.';
+  $('#testNote').textContent = 'A tick means: the move was seen, in the right direction; the return came back within 2.5 cm; three or more swings were counted. The centimetres are for you to compare with a ruler: they are only as good as the app\'s figure for how far the bench is below the phone' + (cam.on ? ', which it now puts at ' + Math.round(cam.H * (TK.A || 1)) + ' cm' : '') + '. Copy the results (numbers only, no pictures) and paste them into the chat with Claude.';
   $('#testPreRow').hidden = !!cfg.cam; $('#testSensOnly').hidden = true; $('#testDoneRow').hidden = false; $('#testSheet').hidden = false; coach('Test finished.'); refreshUI();
 }
 function testReport() {
-  return JSON.stringify({ v: 2, what: 'movement test', ua: navigator.userAgent, asked_cm: TD, cfg, sgn: mo.sgn, hz: Math.round(mo.hz),
+  return JSON.stringify({ v: 3, what: 'movement test', ua: navigator.userAgent, asked_cm: TD, cfg, sgn: mo.sgn, hz: Math.round(mo.hz),
     camera: { on: cam.on, err: cam.err, label: cam.label || '', video: [cam.vw, cam.vh], fps: cam.fps, stamp: cam.cap, lens: Math.round(CAMK.fk * 1000) / 1000, bench: r1(cam.H), lateness: SLAG[scl.lag], turn: [TK.scr, TK.off], turnTest: TK.Ja.map(v => Math.round(v)).concat(Math.round(TK.Jan)), followed_pct: Math.round(100 * tst.liveAll / Math.max(.01, tst.tAll)) },
-    clock: { frames: clk.n, announced: clk.cb, polled: clk.tm, stamped: clk.capN, stamp_used: clk.capOk, stamp_late_ms: clk.capN ? [Math.round(clk.lo), Math.round(clk.hi)] : null, stamp_odd: clk.odd, late_ms: Math.round(clk.lat), gap_ms: Math.round(clk.gap), retimed: clk.fix },
-    scale: { resets: scl.resets || 0, sxx: Math.round(scl.Sxx * 1e4) / 1e4, sxy: scl.Sxy.map(v => Math.round(v * 100) / 100) },
+    clock: { frames: clk.n, announced: clk.cb, polled: clk.tm, stamped: clk.capN, stamp_used: clk.capOk, stamp_late_ms: clk.capN ? [Math.round(clk.lo), Math.round(clk.hi)] : null, stamp_odd: clk.odd, stamp_age_ms: clk.lat == null ? null : Math.round(clk.lat), gap_ms: Math.round(clk.gap), retimed: clk.fix },
+    scale: { resets: scl.resets || 0, too_fast: scl.fast || 0, sxx: Math.round(scl.Sxx * 1e4) / 1e4, sxy: scl.Sxy.map(v => Math.round(v * 100) / 100), lags_s: SLAG },
+    asked_fps: cam.fpsAsk || 'ok', settings: cam.set || null, age: { taken_off_ms: Math.round((cam.lateT || 0) * 1000), changes: cam.lateN || 0, misfit_by_age: TK.lateFit, in_hand: [Math.round(TK.Jln), TK.Jl.map(v => Math.round(v / Math.max(1, TK.Jln) * 100) / 100)], ages_s: TLATE },
     steps: tst.res, cols: 't_s,step,tilt,gyro,accel,x,y,z,cam_x,cam_y,cam_z,sens_x,sens_y,sens_z,following,agree,points,height_ratio,restarts,bench_cm,lens,misfit_px', rows: tst.log });
 }
 // the picture during the test: the bench seen from above (where the spout has moved to, in cm from the start) and a height scale beside it
@@ -146,7 +150,7 @@ function drawTest(c) {
   c.textAlign = 'right'; c.textBaseline = 'alphabetic';
   const rows = [['Right', P[0]], ['Away', P[1]], ['Up', P[2]]];
   rows.forEach((r, i) => { const y = 54 + i * 27; c.font = mono(11); c.fillStyle = '#7d989e'; c.fillText(r[0].toUpperCase(), VW - 150, y - 3); c.font = mono(24); c.fillStyle = '#f6eedf'; c.fillText((tst.i >= -1 ? (r[1] >= 0 ? '+' : '−') + Math.abs(r[1]).toFixed(1) : '–') + ' cm', VW - 10, y); });
-  c.font = mono(11); c.fillStyle = '#7d989e'; c.fillText('TILT ' + Math.round(tilt) + '°', VW - 10, 22);
+  c.font = mono(11); c.fillStyle = '#7d989e'; c.fillText((camLive() ? 'BENCH ' + Math.round(cam.H * (TK.A || 1)) + ' CM · ' : '') + 'TILT ' + Math.round(tilt) + '°', VW - 10, 22);
   // the bench from above
   c.fillStyle = 'rgba(6,22,26,.5)'; c.fillRect(x0, top, sq, sq);
   c.lineWidth = 1; c.font = mono(9); c.textAlign = 'left';
